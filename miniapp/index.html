@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>말결 — 말투 따라하기</title>
+<style>
+/* own-look
+   이 페이지가 될 수 있는 세 가지 — 재질도 색도 서로 다른 것:
+   1. 시장 입구 노래자랑 무대 — 빨간 비닐 현수막과 파란 천막, 원색 빨강·파랑.
+   2. 포장마차 쟁반 — 스테인리스 위 노란 계란판과 빨간 소스통, 금속 회색·노랑.
+   3. 동네 라디오 방송 부스의 크림색 콘솔 — 주황빛 ON AIR 램프, 코발트 VU 바늘, 따뜻한 크림 패널.
+   고른 것: 라디오 콘솔. 사투리·명대사·뉴스 앵커 세 목소리가 모두 이 한 부스로 들어온다.
+   바탕색은 크림(--paper #FBF3E3). 화면 전체가 콘솔 판이고, 가운데 억양 곡선판에 손가락으로
+   내 목소리 선을 그어 얹는다. ON AIR 램프 빨강(--onair)이 주된 동작과 '내 목소리' 선,
+   코발트(--cobalt)가 '목표 억양' 선. 콘솔 손잡이처럼 모든 판은 radius 22px.
+*/
+:root{
+  --paper:#FBF3E3; --panel:#FFFCF5; --panel2:#F4E8D1; --ink:#231C14; --quiet:#6B5E4E; --line:#E6D7BC;
+  --onair:#B93017; --onair-fill:#C9351B; --onair-soft:#FBE1D8;
+  --cobalt:#2B46B8; --cobalt-soft:#DFE5FB;
+  --ok:#1D6E41; --ok-soft:#DCEFE3;
+  --shadow:0 10px 26px rgba(80,48,12,.09);
+  --sans:Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --display:Jua, Pretendard, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#141319; --panel:#1F1D26; --panel2:#2B2834; --ink:#F4ECDD; --quiet:#B6A895; --line:#3B3644;
+    --onair:#FF8E74; --onair-fill:#D2401F; --onair-soft:#3B1F17;
+    --cobalt:#93A8FF; --cobalt-soft:#252E55;
+    --ok:#72D79E; --ok-soft:#1C3A2A;
+    --shadow:0 10px 26px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+svg.glyph{width:20px;height:20px;flex:none}
+.wrap{max-width:1040px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:4px 2px 10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);flex:none;transition:background .2s ease-out, box-shadow .2s ease-out}
+.lamp.on{background:var(--onair-fill);border-color:var(--onair-fill);box-shadow:0 0 0 4px var(--onair-soft)}
+.brand h1{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;margin:0}
+.brand p{margin:3px 0 0;font-size:12px;color:var(--quiet)}
+.streak{text-align:right;font-size:11.5px;color:var(--quiet);line-height:1.4;min-width:0}
+.streak b{display:block;font-size:13px;color:var(--ink)}
+
+.notice{margin:0 0 14px;padding:10px 12px;border-radius:14px;background:var(--panel2);color:var(--quiet);font-size:12.5px;line-height:1.5}
+.notice b{color:var(--ink)}
+
+.layout{display:block}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:8px 4px;border-radius:16px;background:var(--panel);color:var(--quiet);font-size:12px;font-weight:700;line-height:1.25;transition:transform .12s ease-out, background .15s ease-out}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.tab:active{transform:scale(.97)}
+
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:84px;padding:12px 12px 10px;border-radius:20px;background:var(--panel);text-align:left;box-shadow:var(--shadow);transition:transform .12s ease-out}
+.card:active{transform:scale(.97)}
+.card .badge{font-size:11px;font-weight:800;color:var(--onair)}
+.card[data-cat="quote"] .badge{color:var(--cobalt)}
+.card[data-cat="anchor"] .badge{color:var(--ok)}
+.card .ctext{font-size:14.5px;font-weight:700;line-height:1.35}
+.card .cbest{margin-top:auto;font-size:11px;color:var(--quiet)}
+
+.stage{display:none}
+body.playing .picker{display:none}
+body.playing .stage{display:block}
+.back{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px 0 0;color:var(--quiet);font-size:13px;font-weight:700}
+.back:active{transform:scale(.97)}
+.stageHead{background:var(--panel);border-radius:22px;padding:16px;box-shadow:var(--shadow)}
+.sbadge{display:inline-block;font-size:12px;font-weight:800;color:var(--onair)}
+.stageHead[data-cat="quote"] .sbadge{color:var(--cobalt)}
+.stageHead[data-cat="anchor"] .sbadge{color:var(--ok)}
+.stageHead h2{font-family:var(--display);font-weight:400;font-size:17px;color:var(--quiet);margin:4px 0 6px;line-height:1.3}
+.sentence{font-size:24px;font-weight:800;line-height:1.35;margin:0 0 10px;letter-spacing:-.01em}
+.tip{margin:0;font-size:13px;color:var(--quiet);line-height:1.55}
+
+.listen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 12px;border-radius:16px;font-weight:800;font-size:14px;transition:transform .12s ease-out}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.btn.primary{background:var(--onair-fill);color:#fff}
+.btn.plain{background:var(--panel2);color:var(--ink)}
+
+.board{margin-top:10px;background:var(--panel);border-radius:22px;padding:8px 8px 12px;box-shadow:var(--shadow)}
+.legend{display:flex;justify-content:center;gap:16px;padding-top:4px;font-size:12px;color:var(--quiet);font-weight:700}
+.legend i{display:inline-block;width:18px;border-top:4px solid var(--cobalt);border-radius:2px;vertical-align:middle;margin-right:5px;margin-bottom:2px}
+.legend .me i{border-top-color:var(--onair-fill)}
+svg.curve{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;margin-top:2px}
+.gridline{stroke:var(--line);stroke-width:1;stroke-dasharray:3 5}
+.axis-txt{font-size:9.5px;fill:var(--quiet)}
+.word-txt{font-size:11.5px;font-weight:700;fill:var(--ink)}
+.target{fill:none;stroke:var(--cobalt);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.tpoint{fill:var(--panel);stroke:var(--cobalt);stroke-width:2.5}
+.trace{fill:none;stroke:var(--onair-fill);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.startdot{fill:var(--cobalt)}
+.startring{fill:none;stroke:var(--cobalt);stroke-width:2.5;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{opacity:.55;stroke-width:3}100%{opacity:0;stroke-width:1}}
+.drawHint{margin:4px 8px 0;text-align:center;font-size:12.5px;color:var(--quiet);line-height:1.5;min-height:19px}
+.drawHint b{color:var(--cobalt)}
+
+.result{margin-top:12px;background:var(--panel);border-radius:22px;padding:16px;box-shadow:var(--shadow);display:grid;gap:10px}
+.result[hidden]{display:none}
+.scoreRow{display:flex;align-items:center;gap:14px}
+.scoreBox{white-space:nowrap}
+.scoreNum{font-family:var(--display);font-size:52px;line-height:1;color:var(--onair)}
+.scoreUnit{font-size:15px;font-weight:800;color:var(--quiet);margin-left:2px}
+.rTitle{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.25;margin:0}
+.rBest{font-size:12px;color:var(--quiet);margin:4px 0 0}
+.coach{font-size:14.5px;font-weight:600;line-height:1.5;margin:0;background:var(--panel2);padding:10px 12px;border-radius:14px}
+.resultFoot{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.more{margin-top:18px;background:var(--panel);border-radius:18px;padding:0 14px}
+.more summary{min-height:48px;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:var(--quiet);cursor:pointer;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more .chev{transition:transform .15s ease-out}
+.more[open] .chev{transform:rotate(180deg)}
+.more-body{padding:0 0 14px;font-size:12.5px;color:var(--quiet);line-height:1.65}
+.more-body p{margin:0 0 6px}
+.more-body ul{margin:4px 0 0;padding-left:16px}
+.more-body b{color:var(--ink)}
+
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);max-width:88vw;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .15s ease-out, transform .15s ease-out;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (min-width: 900px){
+  .layout{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:22px;align-items:start}
+  body.playing .picker{display:block}
+  .stage{display:block;margin-top:0}
+  .back{display:none}
+  .cards{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="lamp" id="lamp" aria-hidden="true"></span>
+      <div>
+        <h1>말결</h1>
+        <p>말투 따라하기 놀이터</p>
+      </div>
+    </div>
+    <div class="streak" id="streak" aria-live="polite"></div>
+  </header>
+
+  <p class="notice">미니앱에서는 마이크 녹음 대신 <b>억양 게임 · 듣기 · UI 체험</b>으로 동작해요. 실제 목소리로 채점하는 건 함께 드린 <b>malgyeol_v2_fun.html</b>에서 해보세요.</p>
+
+  <div class="layout">
+    <section class="picker" id="picker" aria-label="챌린지 고르기">
+      <nav class="tabs" role="tablist" aria-label="챌린지 종류" id="tabs"></nav>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section class="stage" id="stage" aria-label="따라하기">
+      <button class="back" id="backBtn" type="button">
+        <svg class="glyph" width="20" height="20" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>다른 문장 고르기
+      </button>
+
+      <div class="stageHead" id="stageHead">
+        <span class="sbadge" id="sBadge"></span>
+        <h2 id="sName"></h2>
+        <p class="sentence" id="sText"></p>
+        <p class="tip" id="sTip"></p>
+      </div>
+
+      <div class="listen">
+        <button class="btn ghost" id="btnTts" type="button">
+          <svg class="glyph" width="18" height="18" aria-hidden="true"><use href="#glyph-play"></use></svg>문장 듣기
+        </button>
+        <button class="btn ghost" id="btnMelody" type="button">
+          <svg class="glyph" width="18" height="18" aria-hidden="true"><use href="#glyph-music"></use></svg>억양 멜로디
+        </button>
+      </div>
+
+      <div class="board">
+        <div class="legend">
+          <span><i></i>목표 억양</span>
+          <span class="me"><i></i>내가 그린 목소리</span>
+        </div>
+        <svg class="curve" id="curve" viewBox="0 0 360 220" role="img" aria-label="목표 억양 곡선. 왼쪽 점에서 오른쪽 끝까지 손가락으로 따라 그려 보세요."></svg>
+        <p class="drawHint" id="drawHint">왼쪽 <b>파란 점</b>에서 오른쪽 끝까지 손가락으로 곡선을 따라 그어 보세요.</p>
+      </div>
+
+      <div class="result" id="result" hidden>
+        <div class="scoreRow">
+          <div class="scoreBox"><span class="scoreNum" id="rScore">0</span><span class="scoreUnit">점</span></div>
+          <div>
+            <p class="rTitle" id="rTitle"></p>
+            <p class="rBest" id="rBest"></p>
+          </div>
+        </div>
+        <p class="coach" id="rCoach"></p>
+        <div class="resultFoot">
+          <button class="btn plain" id="retryBtn" type="button">다시 도전</button>
+          <button class="btn primary" id="nextBtn" type="button">다음 문장</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details class="more">
+    <summary>
+      <svg class="glyph chev" width="16" height="16" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>상세 보기
+    </summary>
+    <div class="more-body">
+      <p>이 페이지는 <b>억양 곡선 따라 그리기</b> 체험판이에요. 목표 억양 선과 내가 손가락으로 그린 선이 얼마나 닮았는지 비교해요.</p>
+      <ul>
+        <li>점수는 곡선의 <b>오르내림 모양</b>이 목표와 얼마나 비슷한지(전체 높낮이는 빼고 비교)와, 선을 끝까지 그었는지로 정해져요.</li>
+        <li id="detailLast">아직 그린 곡선이 없어요.</li>
+        <li>실제 마이크 녹음·파일 업로드로 억양과 어절을 채점하는 버전은 함께 드린 <b>malgyeol_v2_fun.html</b>을 Chrome·Safari에서 열어 주세요.</li>
+        <li>문장 듣기는 기기의 음성 읽기, 억양 멜로디는 소리 합성으로 들려드려요(기기에 따라 지원이 다를 수 있어요).</li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============ 챌린지 데이터 (곡선: 반음 높낮이 10칸, segs: 어절 구간 0~9) ============ */
+  var CATS = [
+    { id:'dialect', name:'사투리 챌린지', icon:'map-pin' },
+    { id:'quote',   name:'명대사 따라하기', icon:'star' },
+    { id:'anchor',  name:'아나운서 톤', icon:'megaphone' }
+  ];
+
+  var CARDS = [
+    // ---- 사투리 챌린지 ----
+    { id:'d1', cat:'dialect', badge:'경상도 · 부산', name:'쭉 올라가는 끝음',
+      text:'이거 어디까지 올라가는 거예요~~',
+      tip:'‘어디까지’부터 조금씩 올려서 ‘거예요~~’ 끝을 로켓처럼 쭉 올려요. 끌어올리는 꼬리가 포인트!',
+      curve:[-1.5,-1.0,-0.6,-0.1,0.3,0.2,0.5,0.9,1.8,3.0],
+      segs:[{w:'이거',s:0,e:1},{w:'어디까지',s:2,e:4},{w:'올라가는',s:5,e:6},{w:'거예요~~',s:7,e:9}],
+      t:['부산 토박이','부산 억양 새내기','아직은 서울 말씨'] },
+    { id:'d2', cat:'dialect', badge:'경상도 · 부산', name:'툭 던지는 인사',
+      text:'아이고, 니 밥 묵었나?',
+      tip:'‘아이고’는 높게 툭! 가운데는 쓱 내렸다가 ‘묵었나?’ 끝만 살짝 올려 물어보세요.',
+      curve:[2.4,1.6,0.4,-0.4,-0.6,-0.2,0.2,0.8,1.8,2.6],
+      segs:[{w:'아이고,',s:0,e:1},{w:'니 밥',s:2,e:4},{w:'묵었나?',s:5,e:9}],
+      t:['부산 토박이','동네 형·누나 말투','아직은 어색한 억양'] },
+    { id:'d3', cat:'dialect', badge:'경상도 · 부산', name:'재촉하는 한마디',
+      text:'뭐하노? 얼른 온나!',
+      tip:'‘뭐하노?’는 끝을 올리고, ‘얼른’은 낮게 빠르게, ‘온나!’는 톡 쏘듯 올려요.',
+      curve:[0.4,1.8,0.6,1.6,-1.4,-1.0,-0.2,0.6,1.6,2.8],
+      segs:[{w:'뭐하노?',s:0,e:3},{w:'얼른',s:4,e:6},{w:'온나!',s:7,e:9}],
+      t:['부산 토박이','동네 형·누나 말투','아직은 어색한 억양'] },
+    { id:'d4', cat:'dialect', badge:'전라도 · 광주', name:'통통 튀는 감탄',
+      text:'거시기, 워매 징한 거!',
+      tip:'‘워매’에서 확 올라갔다가 ‘징한 거!’를 통통 튀게 살짝 흔들어요. 굴곡이 매력이에요.',
+      curve:[-1.0,-0.2,-0.6,0.8,2.8,2.2,0.4,1.2,2.0,2.8],
+      segs:[{w:'거시기,',s:0,e:2},{w:'워매',s:3,e:5},{w:'징한 거!',s:6,e:9}],
+      t:['전라도 웃음 대장','광주 억양 새싹','아직은 표준어 쪽'] },
+    { id:'d5', cat:'dialect', badge:'전라도 · 광주', name:'부드러운 감탄',
+      text:'아따, 여그 밥이 겁나 맛있당께요.',
+      tip:'‘아따’ 툭 올렸다가 내려오고, ‘겁나’에서 다시 올랐다가 끝은 사뿐히 내려요.',
+      curve:[1.9,-0.4,-0.1,-0.4,-0.2,2.1,0.1,-0.6,-1.1,-1.7],
+      segs:[{w:'아따,',s:0,e:1},{w:'여그',s:2,e:3},{w:'밥이',s:4,e:4},{w:'겁나',s:5,e:6},{w:'맛있당께요.',s:7,e:9}],
+      t:['전라도 웃음 대장','광주 억양 새싹','아직은 표준어 쪽'] },
+    { id:'d6', cat:'dialect', badge:'충청도', name:'느긋한 한마디',
+      text:'그려, 뭐시라구유~ 천천히 가유',
+      tip:'서두르지 말고 낮고 느긋하게! ‘뭐시라구유~’를 늘이고 끝만 살짝 올려요.',
+      curve:[-0.2,0.4,0.8,0.4,-0.3,0.4,-0.2,0.2,-0.1,1.0],
+      segs:[{w:'그려,',s:0,e:1},{w:'뭐시라구유~',s:2,e:5},{w:'천천히',s:6,e:7},{w:'가유',s:8,e:9}],
+      t:['충청도 말투 만렙','느긋한 충청 새싹','아직은 조금 급해요'] },
+    { id:'d7', cat:'dialect', badge:'충청도', name:'부드러운 안부',
+      text:'그려, 밥은 묵었슈? 같이 묵어유',
+      tip:'‘그려’는 짧게, ‘묵었슈?’는 부드럽게 올리고, ‘묵어유’는 느긋하게 내려놓아요.',
+      curve:[-0.4,0.2,-0.6,-0.1,0.2,1.2,-0.4,-0.8,-1.2,-1.8],
+      segs:[{w:'그려,',s:0,e:1},{w:'밥은',s:2,e:3},{w:'묵었슈?',s:4,e:5},{w:'같이',s:6,e:7},{w:'묵어유',s:8,e:9}],
+      t:['충청도 말투 만렙','느긋한 충청 새싹','아직은 조금 급해요'] },
+
+    // ---- 명대사 따라하기 ----
+    { id:'q1', cat:'quote', badge:'영화 패러디 · 어이 상실', name:'낮게 깔다가 확 올리기',
+      text:'어이가 없네?',
+      tip:'한숨처럼 시작은 낮게 꾹 깔고, ‘없네?’에서 로켓처럼 확 올려요. 눈썹도 같이!',
+      curve:[-1.8,-1.2,-0.6,0.0,0.6,0.4,1.0,1.8,2.6,3.0],
+      segs:[{w:'어이가',s:0,e:4},{w:'없네?',s:5,e:9}],
+      t:['어이가 없네? 만렙','표정은 이미 그 장면','아직은 착한 사람'] },
+    { id:'q2', cat:'quote', badge:'영화 패러디 · 씁쓸', name:'끝을 슬그머니 내리기',
+      text:'이게 최선입니까?',
+      tip:'‘최선’을 한 박자 길게 늘였다가 끝을 슬그머니 내려요. 씁쓸함이 포인트!',
+      curve:[0.8,1.4,1.2,0.6,0.2,0.0,0.2,-0.6,-1.4,-2.0],
+      segs:[{w:'이게',s:0,e:3},{w:'최선입니까?',s:4,e:9}],
+      t:['이게 최선입니까 마스터','씁쓸함 반 스푼','억양 마스터 직전'] },
+    { id:'q3', cat:'quote', badge:'드라마 패러디 · 당당', name:'톡톡 튀는 당당함',
+      text:'나 아직 싱글이야!',
+      tip:'고개를 살짝 들고 ‘싱글’에 힘을 주며 톡톡! 끝은 당당하게 올려요.',
+      curve:[-0.6,0.2,0.8,-0.4,0.4,1.2,0.6,1.6,2.4,2.8],
+      segs:[{w:'나',s:0,e:2},{w:'아직',s:3,e:5},{w:'싱글이야!',s:6,e:9}],
+      t:['싱글 라이프 만렙','당당한 싱글','아직은 쑥스러운'] },
+    { id:'q4', cat:'quote', badge:'드라마 패러디 · 애틋', name:'두 번의 작은 한숨',
+      text:'날이 좋아서… 날이 좋지 않아서…',
+      tip:'‘좋아서…’와 ‘않아서…’ 끝을 천천히 길게 내려요. 두 번의 작은 한숨처럼.',
+      curve:[0.6,1.2,0.4,-0.4,-1.0,0.2,0.8,0.0,-0.8,-1.6],
+      segs:[{w:'날이',s:0,e:1},{w:'좋아서…',s:2,e:4},{w:'날이',s:5,e:6},{w:'좋지 않아서…',s:7,e:9}],
+      t:['애틋함 만렙','잔잔한 낭독가','아직은 밝은 편'] },
+    { id:'q5', cat:'quote', badge:'드라마 클리셰 · 통쾌', name:'한 박자 멈췄다 터뜨리기',
+      text:'내가 하면 로맨스, 남이 하면 스캔들!',
+      tip:'‘로맨스’는 달콤하게 올렸다가 한 박자 쉬고, ‘스캔들!’에서 확 터뜨려요.',
+      curve:[-0.6,0.4,1.4,1.0,-1.0,0.0,1.0,0.6,1.6,2.8],
+      segs:[{w:'내가 하면',s:0,e:2},{w:'로맨스,',s:3,e:5},{w:'남이 하면',s:6,e:7},{w:'스캔들!',s:8,e:9}],
+      t:['드라마 주인공 재질','통쾌한 한 방','아직은 조용한 편'] },
+
+    // ---- 아나운서 톤 ----
+    { id:'a1', cat:'anchor', badge:'뉴스 오프닝', name:'정석 오프닝',
+      text:'안녕하십니까, 9시 뉴스입니다.',
+      tip:'‘안녕하십니까’는 반듯하게, ‘뉴스입니다’는 끝을 단호하게 내리며 또박또박!',
+      curve:[0.8,0.8,0.6,0.4,0.3,0.2,0.0,-0.4,-1.0,-1.8],
+      segs:[{w:'안녕하십니까,',s:0,e:3},{w:'9시',s:4,e:5},{w:'뉴스입니다.',s:6,e:9}],
+      t:['9시 뉴스 앵커 데뷔','주말 앵커 지망생','아직은 인터뷰이'] },
+    { id:'a2', cat:'anchor', badge:'날씨', name:'밝게 반올림 후 사뿐',
+      text:'내일은 전국이 맑겠습니다.',
+      tip:'날씨 지도를 짚듯 ‘전국이’를 살짝 올리고, ‘맑겠습니다’는 밝게 반올림한 뒤 사뿐히 내려요.',
+      curve:[0.4,0.6,0.2,0.0,0.4,0.2,0.6,0.2,-0.6,-1.6],
+      segs:[{w:'내일은',s:0,e:2},{w:'전국이',s:3,e:5},{w:'맑겠습니다.',s:6,e:9}],
+      t:['일기예보 스타','날씨 캐스터 새싹','아직은 청취자'] },
+    { id:'a3', cat:'anchor', badge:'뉴스 본문', name:'차분하게 전하기',
+      text:'오늘의 주요 소식을 전해드립니다.',
+      tip:'‘주요 소식을’은 살짝 강조하고, ‘전해드립니다’는 차분하게 내려 정리해요. 단어 사이를 살짝 띄어 읽기!',
+      curve:[0.6,0.4,0.8,0.6,0.4,0.2,0.4,0.2,-0.4,-1.2],
+      segs:[{w:'오늘의',s:0,e:1},{w:'주요 소식을',s:2,e:5},{w:'전해드립니다.',s:6,e:9}],
+      t:['메인 앵커 감','뉴스룸 막내 기자','아직은 속보 읽는 중'] },
+    { id:'a4', cat:'anchor', badge:'뉴스 클로징', name:'단정한 마무리',
+      text:'이상으로 오늘의 뉴스를 마치겠습니다.',
+      tip:'‘이상으로’는 또박또박, ‘마치겠습니다’는 천천히, 끝음은 딱 내려 마무리!',
+      curve:[0.8,0.6,0.2,0.5,0.3,0.0,-0.3,-0.1,-0.9,-2.2],
+      segs:[{w:'이상으로',s:0,e:2},{w:'오늘의 뉴스를',s:3,e:6},{w:'마치겠습니다.',s:7,e:9}],
+      t:['뉴스 클로징 장인','차분한 마무리','아직은 말끝이 올라가요'] }
+  ];
+
+  /* ============ 곡선판 좌표 ============ */
+  var GEO = { x0:14, x1:346, yTop:14, yBot:160, mid:87 };
+  GEO.scale = (GEO.yBot - GEO.yTop) / 2 / 3.4;
+
+  function yOf(v){ return GEO.mid - v * GEO.scale; }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[m]; }); }
+
+  function targetAt(curve, t){
+    var f = clamp(t, 0, 1) * (curve.length - 1);
+    var i = Math.floor(f), j = Math.min(curve.length - 1, i + 1), fr = f - i;
+    return curve[i] + (curve[j] - curve[i]) * fr;
+  }
+
+  function smoothPath(pts){
+    if (pts.length < 2) return '';
+    var d = 'M' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++){
+      var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || pts[i + 1];
+      var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+      var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+    }
+    return d;
+  }
+
+  function polyPath(pts){
+    if (!pts.length) return '';
+    var d = 'M' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var i = 1; i < pts.length; i++) d += ' L' + pts[i].x.toFixed(1) + ' ' + pts[i].y.toFixed(1);
+    return d;
+  }
+
+  /* ============ 점수 계산 ============ */
+  function scoreTrace(curve, pts, segs){
+    if (!pts || pts.length < 2) return { short: true, span: 0 };
+    var width = GEO.x1 - GEO.x0;
+    var xmin = Infinity, xmax = -Infinity;
+    for (var i = 0; i < pts.length; i++){
+      if (pts[i].x < xmin) xmin = pts[i].x;
+      if (pts[i].x > xmax) xmax = pts[i].x;
+    }
+    var span = Math.min(1, (xmax - xmin) / width);
+    if (span < 0.78) return { short: true, span: span };
+    var BINS = 20;
+    var u = new Array(BINS), t = new Array(BINS);
+    var b, k;
+    for (b = 0; b < BINS; b++){
+      var t0 = b / BINS, t1 = (b + 1) / BINS, sum = 0, n = 0;
+      for (k = 0; k < pts.length; k++){
+        var xt = (pts[k].x - GEO.x0) / width;
+        if (xt >= t0 && xt < t1){ sum += (GEO.mid - pts[k].y) / GEO.scale; n++; }
+      }
+      if (n > 0){ u[b] = sum / n; t[b] = targetAt(curve, (t0 + t1) / 2); }
+      else { u[b] = null; t[b] = null; }
+    }
+    var covered = [];
+    for (b = 0; b < BINS; b++) if (u[b] !== null) covered.push(b);
+    if (covered.length < 12) return { short: true, span: span };
+    var mu = 0, mt = 0;
+    for (k = 0; k < covered.length; k++){ mu += u[covered[k]]; mt += t[covered[k]]; }
+    mu /= covered.length; mt /= covered.length;
+    var shapeErr = 0, absErr = 0;
+    for (k = 0; k < covered.length; k++){
+      var bi = covered[k];
+      shapeErr += Math.abs((u[bi] - mu) - (t[bi] - mt));
+      absErr += Math.abs(u[bi] - t[bi]);
+    }
+    shapeErr /= covered.length; absErr /= covered.length;
+    var tAmp = 0;
+    for (k = 0; k < covered.length; k++) tAmp += Math.abs(t[covered[k]] - mt);
+    tAmp /= covered.length;
+    var rel = shapeErr / (tAmp + 0.35);
+    var score = 100 - 55 * Math.min(1, rel) - (1 - span) * 30;
+    score = Math.max(25, Math.min(100, Math.round(score)));
+
+    var worst = null;
+    (segs || []).forEach(function(sg){
+      var sum = 0, n = 0;
+      for (var c = 0; c < covered.length; c++){
+        var bb = covered[c];
+        var idx = (bb + 0.5) / BINS * 9;
+        if (idx >= sg.s - 0.3 && idx <= sg.e + 0.3){ sum += (u[bb] - mu) - (t[bb] - mt); n++; }
+      }
+      if (n > 0){ var dv = sum / n; if (!worst || Math.abs(dv) > Math.abs(worst.d)) worst = { w: sg.w, d: dv }; }
+    });
+    return {
+      short: false, score: score,
+      shapeErr: Math.round(shapeErr * 100) / 100,
+      absErr: Math.round(absErr * 100) / 100,
+      amp: Math.round(tAmp * 100) / 100,
+      rel: Math.round(rel * 100) / 100,
+      span: Math.round(span * 100),
+      bins: covered.length,
+      worst: worst
+    };
+  }
+
+  function coachFor(res, card){
+    if (res.score >= 90 && (!res.worst || Math.abs(res.worst.d) < 0.35)) return '곡선을 거의 그대로 따라갔어요! 이제 실제 목소리로도 도전해 보세요.';
+    if (res.score < 55) return card.tip;
+    if (res.worst && Math.abs(res.worst.d) >= 0.25){
+      var dir = res.worst.d > 0 ? '낮게' : '높게';
+      if (res.score >= 88) return '‘' + res.worst.w + '’만 살짝 ' + dir + ' 그으면 100점!';
+      return '‘' + res.worst.w + '’ 구간을 조금 ' + dir + ' 그려보세요.' + (res.score < 70 ? ' 천천히, 끊지 않고 이어서!' : '');
+    }
+    if (res.score >= 70) return '좋아요! 곡선의 오르내림을 조금만 더 크게 살려보세요.';
+    return card.tip;
+  }
+
+  /* ============ 저장 (localStorage: 항목마다 키 분리) ============ */
+  function lsGet(key){ try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function lsSet(key, val){ try { localStorage.setItem(key, val); } catch (e) {} }
+  function two(n){ return (n < 10 ? '0' : '') + n; }
+  function ymd(d){ return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+  function todayStr(){ return ymd(new Date()); }
+  function yesterdayStr(){ var d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); }
+  function getBest(id){ var v = Number(lsGet('mg.best.' + id) || 0); return isNaN(v) ? 0 : v; }
+
+  function readStreak(){
+    var days = Number(lsGet('mg.streak.days') || 0);
+    var last = lsGet('mg.streak.last') || '';
+    var count = 0;
+    if (lsGet('mg.today.date') === todayStr()) count = Number(lsGet('mg.today.count') || 0);
+    return { days: isNaN(days) ? 0 : days, last: last, count: isNaN(count) ? 0 : count };
+  }
+
+  function saveScore(card, score){
+    var today = todayStr();
+    var prevBest = getBest(card.id);
+    if (score > prevBest) lsSet('mg.best.' + card.id, String(score));
+    var days = Number(lsGet('mg.streak.days') || 0);
+    var last = lsGet('mg.streak.last') || '';
+    if (last === today){
+      // 같은 날: 연속 일수 유지
+    } else if (last === yesterdayStr()){
+      days = days + 1; lsSet('mg.streak.days', String(days)); lsSet('mg.streak.last', today);
+    } else {
+      days = 1; lsSet('mg.streak.days', '1'); lsSet('mg.streak.last', today);
+    }
+    var cnt = 1;
+    if (lsGet('mg.today.date') === today) cnt = Number(lsGet('mg.today.count') || 0) + 1;
+    lsSet('mg.today.date', today);
+    lsSet('mg.today.count', String(cnt));
+    if (isNaN(days) || days < 1) days = 1;
+    return { days: days, count: cnt, best: Math.max(prevBest, score) };
+  }
+
+  /* ============ 상태 ============ */
+  var state = { cat: 'dialect', cur: null, drawing: false, pts: [], lastRes: null, lastSaved: null };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var elTabs = $('tabs'), elCards = $('cards'), elStreak = $('streak'), elLamp = $('lamp');
+  var elStage = $('stage'), elStageHead = $('stageHead'), elBadge = $('sBadge'), elName = $('sName');
+  var elText = $('sText'), elTip = $('sTip'), elCurve = $('curve'), elHint = $('drawHint');
+  var elResult = $('result'), elScore = $('rScore'), elTitle = $('rTitle'), elBest = $('rBest'), elCoach = $('rCoach');
+  var elDetailLast = $('detailLast'), elToast = $('toast');
+
+  var toastTimer = null;
+  function toast(msg){
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ elToast.classList.remove('show'); }, 2300);
+  }
+
+  /* ============ 탭 / 카드 목록 ============ */
+  function renderTabs(){
+    elTabs.innerHTML = CATS.map(function(c){
+      var sel = c.id === state.cat ? 'true' : 'false';
+      return '<button class="tab" type="button" role="tab" aria-selected="' + sel + '" data-cat="' + c.id + '">' +
+        '<svg class="glyph" aria-hidden="true"><use href="#glyph-' + c.icon + '"></use></svg>' + esc(c.name) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(elTabs.querySelectorAll('.tab'), function(btn){
+      btn.addEventListener('click', function(){
+        if (state.cat === btn.getAttribute('data-cat') && !state.cur) return;
+        state.cat = btn.getAttribute('data-cat');
+        try { sessionStorage.setItem('mg.cat', state.cat); } catch (e) {}
+        renderTabs();
+        renderCards();
+      });
+    });
+  }
+
+  function renderCards(){
+    var list = CARDS.filter(function(c){ return c.cat === state.cat; });
+    elCards.innerHTML = list.map(function(c){
+      var best = getBest(c.id);
+      return '<button class="card" type="button" data-id="' + c.id + '" data-cat="' + c.cat + '">' +
+        '<span class="badge">' + esc(c.badge) + '</span>' +
+        '<span class="ctext">' + esc(c.text) + '</span>' +
+        '<span class="cbest">' + (best > 0 ? '내 최고 ' + best + '%' : '첫 도전!') + '</span>' +
+        '</button>';
+    }).join('');
+    Array.prototype.forEach.call(elCards.querySelectorAll('.card'), function(btn){
+      btn.addEventListener('click', function(){ openCard(btn.getAttribute('data-id')); });
+    });
+  }
+
+  function updateStreak(){
+    var st = readStreak();
+    var today = todayStr();
+    if (!st.days){
+      elStreak.innerHTML = '<b>첫 도전!</b>곡선을 따라 그려 보세요';
+      return;
+    }
+    if (st.last === today){
+      elStreak.innerHTML = '<b>연속 ' + st.days + '일 도전 중</b>오늘 ' + st.count + '판 완주';
+    } else if (st.last === yesterdayStr()){
+      elStreak.innerHTML = '<b>연속 ' + st.days + '일 기록</b>오늘 이으면 ' + (st.days + 1) + '일!';
+    } else {
+      elStreak.innerHTML = '<b>오늘 다시 시작!</b>한 판 그리면 1일째';
+    }
+  }
+
+  /* ============ 무대(곡선판) ============ */
+  function renderCurve(card){
+    var curve = card.curve, n = curve.length;
+    var pts = curve.map(function(v, i){
+      return { x: GEO.x0 + (i / (n - 1)) * (GEO.x1 - GEO.x0), y: yOf(v) };
+    });
+    var gridVals = [2.4, 0, -2.4];
+    var grid = gridVals.map(function(v){
+      var y = yOf(v).toFixed(1);
+      var lbl = v > 0 ? '높게' : (v < 0 ? '낮게' : '보통');
+      return '<line class="gridline" x1="' + GEO.x0 + '" x2="' + GEO.x1 + '" y1="' + y + '" y2="' + y + '"></line>' +
+        '<text class="axis-txt" x="' + (GEO.x0 + 3) + '" y="' + (yOf(v) - 4).toFixed(1) + '">' + lbl + '</text>';
+    }).join('');
+    var dots = pts.map(function(p){
+      return '<circle class="tpoint" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3"></circle>';
+    }).join('');
+    var words = (card.segs || []).map(function(sg){
+      var c = (sg.s + sg.e) / 2;
+      var x = GEO.x0 + (c / 9) * (GEO.x1 - GEO.x0);
+      return '<text class="word-txt" x="' + x.toFixed(1) + '" y="192" text-anchor="middle">' + esc(sg.w) + '</text>';
+    }).join('');
+    elCurve.innerHTML =
+      grid +
+      '<path class="target" d="' + smoothPath(pts) + '"></path>' +
+      dots +
+      '<circle class="startring" cx="' + pts[0].x.toFixed(1) + '" cy="' + pts[0].y.toFixed(1) + '" r="10"></circle>' +
+      '<circle class="startdot" cx="' + pts[0].x.toFixed(1) + '" cy="' + pts[0].y.toFixed(1) + '" r="6.5"></circle>' +
+      words +
+      '<path class="trace" id="myTrace" d=""></path>';
+  }
+
+  function setTracePath(){
+    var p = document.getElementById('myTrace');
+    if (p) p.setAttribute('d', polyPath(state.pts));
+  }
+
+  function clearResult(){
+    elResult.hidden = true;
+    state.lastRes = null;
+    state.lastSaved = null;
+  }
+
+  function resetDrawing(keepResult){
+    state.pts = [];
+    state.drawing = false;
+    var p = document.getElementById('myTrace');
+    if (p) p.setAttribute('d', '');
+    if (!keepResult) clearResult();
+  }
+
+  function openCard(id){
+    var card = null;
+    for (var i = 0; i < CARDS.length; i++) if (CARDS[i].id === id) card = CARDS[i];
+    if (!card) card = CARDS[0];
+    state.cur = card;
+    state.cat = card.cat;
+    resetDrawing(false);
+    document.body.classList.add('playing');
+    elLamp.classList.add('on');
+
+    elStageHead.setAttribute('data-cat', card.cat);
+    elBadge.textContent = card.badge;
+    elName.textContent = card.name;
+    elText.textContent = card.text;
+    elTip.textContent = card.tip;
+    elHint.innerHTML = '왼쪽 <b>파란 점</b>에서 오른쪽 끝까지 손가락으로 곡선을 따라 그어 보세요.';
+
+    renderTabs();
+    renderCurve(card);
+    try { sessionStorage.setItem('mg.cat', card.cat); sessionStorage.setItem('mg.cur', card.id); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+
+  function closeStage(){
+    document.body.classList.remove('playing');
+    elLamp.classList.remove('on');
+    state.cur = null;
+    resetDrawing(false);
+    try { sessionStorage.removeItem('mg.cur'); } catch (e) {}
+    renderCards();
+    window.scrollTo(0, 0);
+  }
+
+  /* ============ 그리기(포인터) ============ */
+  function toSvg(evt){
+    var ctm = elCurve.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    var pt = elCurve.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    var p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  }
+
+  function clampPt(p){
+    return { x: clamp(p.x, GEO.x0, GEO.x1), y: clamp(p.y, GEO.yTop, GEO.yBot + 12) };
+  }
+
+  elCurve.addEventListener('pointerdown', function(evt){
+    if (!state.cur) return;
+    if (evt.isPrimary === false) return;
+    evt.preventDefault();
+    var p = toSvg(evt);
+    if (p.y > GEO.yBot + 34) return; /* 어절 이름 줄은 그리기 영역 밖 */
+    resetDrawing(false);
+    state.drawing = true;
+    state.pts = [clampPt(p)];
+    setTracePath();
+    try { elCurve.setPointerCapture(evt.pointerId); } catch (e) {}
+  });
+
+  elCurve.addEventListener('pointermove', function(evt){
+    if (!state.drawing) return;
+    evt.preventDefault();
+    var p = clampPt(toSvg(evt));
+    var last = state.pts[state.pts.length - 1];
+    if (last && Math.abs(p.x - last.x) < 0.8 && Math.abs(p.y - last.y) < 0.8) return;
+    state.pts.push(p);
+    setTracePath();
+  });
+
+  function endTrace(evt){
+    if (!state.drawing) return;
+    state.drawing = false;
+    try { elCurve.releasePointerCapture(evt.pointerId); } catch (e) {}
+    evaluate();
+  }
+  elCurve.addEventListener('pointerup', endTrace);
+  elCurve.addEventListener('pointercancel', function(evt){ state.drawing = false; });
+
+  function evaluate(){
+    var card = state.cur;
+    if (!card) return;
+    var res = scoreTrace(card.curve, state.pts, card.segs);
+    if (!res || res.short){
+      resetDrawing(true);
+      elHint.innerHTML = '조금 더 길게! 왼쪽 <b>파란 점</b>에서 시작해 오른쪽 끝까지 이어서 그어 주세요.';
+      toast('왼쪽 점에서 오른쪽 끝까지 쭉 그어 주세요');
+      return;
+    }
+    state.lastRes = res;
+    var saved = saveScore(card, res.score);
+    state.lastSaved = saved;
+
+    elScore.textContent = String(res.score);
+    var ti = res.score >= 90 ? 0 : (res.score >= 78 ? 1 : 2);
+    elTitle.textContent = card.t[ti] + ' ' + res.score + '%';
+    elBest.textContent = '내 최고 ' + saved.best + '% · 오늘 ' + saved.count + '판째 · 연속 ' + saved.days + '일';
+    elCoach.textContent = coachFor(res, card);
+    elResult.hidden = false;
+    elHint.innerHTML = '다시 그리고 싶으면 곡선판을 새로 그어 보세요.';
+
+    elDetailLast.textContent = '마지막 기록: ‘' + card.text + '’ ' + res.score + '점 — 목표와 모양 차이 ' + res.shapeErr + '칸, 그린 길이 ' + res.span + '%.';
+    updateStreak();
+    renderCards();
+    renderTabs();
+  }
+
+  /* ============ 듣기 (TTS / 억양 멜로디) ============ */
+  var audioCtx = null;
+  var melodyNodes = [];
+  var melodyTimer = null;
+  var melodyBusy = false;
+
+  function setMelodyBusy(b){
+    melodyBusy = b;
+    var btn = $('btnMelody');
+    btn.style.opacity = b ? '0.55' : '';
+  }
+
+  function stopMelody(){
+    clearTimeout(melodyTimer);
+    melodyTimer = null;
+    melodyNodes.forEach(function(n){ try { n.stop(0); } catch (e) {} });
+    melodyNodes = [];
+    setMelodyBusy(false);
+  }
+
+  function getAudioCtx(){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx){
+      try { audioCtx = new AC(); } catch (e) { return null; }
+    }
+    if (audioCtx.state === 'suspended'){ try { audioCtx.resume(); } catch (e) {} }
+    return audioCtx;
+  }
+
+  function playMelody(curve){
+    if (melodyBusy){ stopMelody(); return; }
+    var ctx = getAudioCtx();
+    if (!ctx){ toast('이 기기에서는 억양 소리를 낼 수 없어요. 곡선을 눈으로 보고 따라 그려 보세요.'); return; }
+    stopMelody();
+    var stepDur = 0.24;
+    var t = ctx.currentTime + 0.06;
+    var master = ctx.createGain();
+    master.gain.value = 0.85;
+    master.connect(ctx.destination);
+    curve.forEach(function(v){
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 196 * Math.pow(2, v / 12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.26, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + stepDur - 0.015);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + stepDur);
+      melodyNodes.push(osc);
+      t += stepDur;
+    });
+    setMelodyBusy(true);
+    melodyTimer = setTimeout(function(){
+      try { master.disconnect(); } catch (e) {}
+      melodyNodes = [];
+      setMelodyBusy(false);
+    }, (t - ctx.currentTime) * 1000 + 120);
+  }
+
+  function speakText(text){
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance === 'undefined'){
+      toast('이 기기에서는 문장 읽어주기를 쓸 수 없어요. 곡선을 눈으로 보고 따라 그려 보세요.');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      u.rate = 0.86;
+      u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+      toast('문장을 들려드려요');
+    } catch (e){
+      toast('이 기기에서는 문장 읽어주기를 쓸 수 없어요.');
+    }
+  }
+
+  /* ============ 버튼 ============ */
+  $('backBtn').addEventListener('click', closeStage);
+  $('retryBtn').addEventListener('click', function(){
+    resetDrawing(false);
+    elHint.innerHTML = '왼쪽 <b>파란 점</b>에서 오른쪽 끝까지 손가락으로 곡선을 따라 그어 보세요.';
+  });
+  $('nextBtn').addEventListener('click', function(){
+    var list = CARDS.filter(function(c){ return c.cat === state.cat; });
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) if (state.cur && list[i].id === state.cur.id) idx = i;
+    openCard(list[(idx + 1) % list.length].id);
+  });
+  $('btnTts').addEventListener('click', function(){
+    if (state.cur) speakText(state.cur.text);
+  });
+  $('btnMelody').addEventListener('click', function(){
+    if (state.cur) playMelody(state.cur.curve);
+  });
+
+  /* ============ 시작 ============ */
+  try {
+    var savedCat = sessionStorage.getItem('mg.cat');
+    for (var ci = 0; ci < CATS.length; ci++) if (CATS[ci].id === savedCat) state.cat = savedCat;
+  } catch (e) {}
+
+  renderTabs();
+  renderCards();
+  updateStreak();
+
+  var wide = false;
+  try { wide = window.matchMedia('(min-width: 900px)').matches; } catch (e) {}
+  if (wide){
+    var first = CARDS.filter(function(c){ return c.cat === state.cat; })[0];
+    if (first) openCard(first.id);
+  }
+
+  /* 테스트용 노출 (화면에는 보이지 않음) */
+  if (typeof window !== 'undefined'){
+    window.__malgyeolTest = { scoreTrace: scoreTrace, coachFor: coachFor, targetAt: targetAt, CARDS: CARDS, GEO: GEO };
+  }
+})();
+</script>
+</body>
+</html>

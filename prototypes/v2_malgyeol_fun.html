@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>말결 — 말투 따라하기 (실제 목소리 채점판)</title>
+<style>
+:root{
+  --paper:#FBF3E3; --panel:#FFFCF5; --panel2:#F4E8D1; --ink:#231C14; --quiet:#6B5E4E; --line:#E6D7BC;
+  --onair:#B93017; --onair-fill:#C9351B; --onair-soft:#FBE1D8;
+  --cobalt:#2B46B8; --cobalt-soft:#DFE5FB;
+  --ok:#1D6E41; --ok-soft:#DCEFE3;
+  --bad:#A3261A; --bad-soft:#FBE3DF;
+  --warn:#8A5A00; --warn-soft:#FBEFD2;
+  --shadow:0 10px 26px rgba(80,48,12,.09);
+  --sans:'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --display:'Jua', 'Pretendard', sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#141319; --panel:#1F1D26; --panel2:#2B2834; --ink:#F4ECDD; --quiet:#B6A895; --line:#3B3644;
+    --onair:#FF8E74; --onair-fill:#D2401F; --onair-soft:#3B1F17;
+    --cobalt:#93A8FF; --cobalt-soft:#252E55;
+    --ok:#72D79E; --ok-soft:#1C3A2A;
+    --bad:#FF9C8C; --bad-soft:#3B1D19;
+    --warn:#F2C766; --warn-soft:#3A2C10;
+    --shadow:0 10px 26px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px calc(36px + env(safe-area-inset-bottom))}
+
+.top{display:flex;align-items:center;gap:10px;padding:4px 2px 6px}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--onair-fill);box-shadow:0 0 0 4px var(--onair-soft);flex:none}
+.top h1{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;margin:0}
+.top .ver{margin-left:auto;font-size:11.5px;color:var(--quiet);text-align:right;line-height:1.35}
+.intro{margin:0 2px 14px;font-size:12.5px;color:var(--quiet);line-height:1.55}
+
+.step{margin-bottom:20px}
+.stepTitle{display:flex;align-items:center;gap:8px;margin:0 2px 8px}
+.stepTitle .num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:13px;font-weight:800;flex:none}
+.stepTitle h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0;line-height:1.2}
+
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.tab{min-height:48px;padding:6px 4px;border-radius:16px;background:var(--panel);color:var(--quiet);font-size:12.5px;font-weight:800;line-height:1.25;box-shadow:var(--shadow);transition:transform .12s ease-out, background .15s ease-out}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.tab:active{transform:scale(.97)}
+
+.chosen{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:16px;background:var(--panel2);font-size:12.5px;color:var(--quiet);margin-bottom:10px}
+.chosen b{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chCard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:76px;padding:12px;border-radius:20px;background:var(--panel);text-align:left;box-shadow:var(--shadow);transition:transform .12s ease-out}
+.chCard:active{transform:scale(.97)}
+.chCard.on{outline:3px solid var(--onair-fill);outline-offset:-3px}
+.chCard .badge{font-size:11px;font-weight:800;color:var(--onair)}
+.chCard[data-cat="quote"] .badge{color:var(--cobalt)}
+.chCard[data-cat="anchor"] .badge{color:var(--ok)}
+.chCard .ctext{font-size:14.5px;font-weight:700;line-height:1.35}
+.chCard .csub{margin-top:auto;font-size:11px;color:var(--quiet)}
+
+.card{background:var(--panel);border-radius:22px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+.badge{display:inline-block;font-size:12px;font-weight:800;color:var(--onair)}
+.card[data-cat="quote"] .badge{color:var(--cobalt)}
+.card[data-cat="anchor"] .badge{color:var(--ok)}
+.name{font-family:var(--display);font-weight:400;font-size:17px;color:var(--quiet);margin:4px 0 6px;line-height:1.3}
+.sentence{font-size:24px;font-weight:800;line-height:1.35;margin:0 0 10px;letter-spacing:-.01em}
+.tip{margin:0;font-size:13px;color:var(--quiet);line-height:1.55}
+
+.modeRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;background:var(--panel2);color:var(--quiet);font-size:13px;font-weight:800;transition:transform .12s ease-out}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.chip:active{transform:scale(.97)}
+
+.listenRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 14px;border-radius:16px;font-weight:800;font-size:14px;transition:transform .12s ease-out;text-align:center}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:var(--panel2);color:var(--ink)}
+.btn.primary{background:var(--onair-fill);color:#fff}
+.btn.small{min-height:44px;padding:0 12px;font-size:12.5px;border-radius:14px;background:var(--panel2);color:var(--ink);box-shadow:none}
+.btn.big{min-height:54px;font-size:16px}
+.btn.rec{background:var(--onair-fill);color:#fff}
+.btn.recording{background:var(--ink);color:var(--paper)}
+
+.micTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.micTop b{font-size:15px}
+.pill{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;background:var(--panel2);color:var(--quiet);font-size:11.5px;font-weight:800}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.switch{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;color:var(--ok)}
+.switch i{width:10px;height:10px;border-radius:50%;background:var(--ok);display:inline-block}
+.switch.off{color:var(--quiet)}
+.switch.off i{background:var(--quiet)}
+
+.micSettings{display:flex;gap:8px;margin-bottom:10px}
+.micSettings select{flex:1;min-width:0;min-height:44px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:12.5px;font-weight:600}
+
+.levelWrap{margin-bottom:10px}
+.levelBar{height:8px;border-radius:999px;background:var(--panel2);overflow:hidden}
+.levelBar i{display:block;height:100%;width:0%;background:var(--ok);border-radius:999px;transition:width .075s linear}
+.levelLabel{margin:4px 0 0;font-size:12px;color:var(--ok);font-weight:700}
+
+.recRow{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.liveRec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;font-weight:700}
+.liveRec b{display:inline-flex;align-items:flex-end;gap:2px;height:14px;margin-right:6px}
+.liveRec b i{display:block;width:3px;height:100%;background:currentColor;border-radius:2px;animation:pulseBar .7s ease-in-out infinite}
+.liveRec b i:nth-child(2){animation-delay:.15s}
+.liveRec b i:nth-child(3){animation-delay:.3s}
+@keyframes pulseBar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+
+.alert{margin-top:10px;padding:12px;border-radius:16px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;line-height:1.55}
+.alert .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+.fileRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.fileRow label{cursor:pointer}
+.muted{font-size:12px;color:var(--quiet);margin:0}
+
+.guide{margin-top:12px;border-radius:16px;background:var(--panel2);padding:0 12px}
+.guide summary{min-height:44px;display:flex;align-items:center;font-size:12.5px;font-weight:800;color:var(--quiet);cursor:pointer;list-style:none}
+.guide summary::-webkit-details-marker{display:none}
+.guide .guideBody{padding:0 0 12px;font-size:12.5px;color:var(--quiet);line-height:1.6}
+.guide .guideBody p{margin:0 0 6px}
+.guide .guideBody b{color:var(--ink)}
+
+.scoreCard .scoreHead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scoreBig{font-family:var(--display);font-size:56px;line-height:1;color:var(--onair)}
+.scoreUnit{font-size:15px;font-weight:800;color:var(--quiet);margin-left:2px}
+.scoreMeta{display:flex;gap:6px;flex-wrap:wrap}
+.funTitle{font-family:var(--display);font-size:21px;line-height:1.3;margin:8px 0 6px}
+.coachLine{margin:0;font-size:14.5px;font-weight:600;line-height:1.5;background:var(--panel2);padding:10px 12px;border-radius:14px}
+.bars{margin-top:12px;display:grid;gap:8px}
+.barRow{display:grid;grid-template-columns:74px 1fr 44px;align-items:center;gap:8px;font-size:12px;color:var(--quiet)}
+.barRow b{text-align:right;font-size:13px;color:var(--ink)}
+.bar{height:10px;border-radius:999px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;width:0%;border-radius:999px;background:var(--cobalt);transition:width .25s ease-out}
+.bar i.lex{background:var(--ok)}
+
+.chartCard{padding:10px 10px 12px}
+.legend{display:flex;justify-content:center;gap:16px;font-size:12px;font-weight:700;color:var(--quiet);padding:4px 0 2px}
+.legend span i{display:inline-block;width:20px;border-top:4px dashed var(--cobalt);vertical-align:middle;margin-right:5px;margin-bottom:2px}
+.legend .me i{border-top:4px solid var(--onair-fill)}
+#pitchSvg{display:block;width:100%;height:auto}
+.gline{stroke:var(--line);stroke-width:1;stroke-dasharray:3 5}
+.gtxt{font-size:10px;fill:var(--quiet)}
+.wtxt{font-size:11.5px;font-weight:700;fill:var(--ink)}
+.tline{fill:none;stroke:var(--cobalt);stroke-width:4;stroke-dasharray:2 7;stroke-linecap:round;stroke-linejoin:round}
+.tdot{fill:var(--panel);stroke:var(--cobalt);stroke-width:2.2}
+.uline{fill:none;stroke:var(--onair-fill);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.udot{fill:var(--onair-fill)}
+
+.h3{font-size:14px;font-weight:800;margin:16px 0 8px}
+.h3:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.tok{display:inline-flex;align-items:center;padding:6px 10px;border-radius:12px;font-size:15px;font-weight:700;background:var(--panel2);color:var(--ink)}
+.tok.ok{background:var(--ok-soft);color:var(--ok)}
+.tok.bad{background:var(--bad-soft);color:var(--bad)}
+.fbList{display:grid;gap:8px}
+.fb{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.5;background:var(--panel2)}
+.fb.lex{background:var(--warn-soft);color:var(--warn)}
+.fb.pitch{background:var(--bad-soft);color:var(--bad)}
+.fb .tag{flex:none;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.08)}
+.fb p{margin:0}
+.fb.good{background:var(--ok-soft);color:var(--ok);font-weight:700}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.dev{margin-top:22px;background:var(--panel);border-radius:18px;padding:0 14px;box-shadow:var(--shadow)}
+.dev summary{min-height:50px;display:flex;align-items:center;font-size:13px;font-weight:800;color:var(--quiet);cursor:pointer;list-style:none}
+.dev summary::-webkit-details-marker{display:none}
+.devBody{padding:0 0 16px}
+.devBody h4{font-size:12.5px;font-weight:800;margin:16px 0 6px;color:var(--ink)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.kv div{background:var(--panel2);border-radius:12px;padding:8px 10px}
+.kv dt{font-size:11px;color:var(--quiet);font-weight:700}
+.kv dd{margin:2px 0 0;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.dev input[type="text"],.dev select{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-size:13px;color:var(--ink);margin-bottom:8px}
+.dev pre{margin:8px 0 0;padding:12px;border-radius:14px;background:#1c1a22;color:#9ee7b8;font-size:11px;line-height:1.5;overflow-x:auto;max-height:280px}
+.dev .chips{margin-bottom:6px}
+
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);max-width:88vw;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .15s ease-out, transform .15s ease-out;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (min-width: 640px){
+  .wrap{padding:20px 20px calc(40px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="lamp" aria-hidden="true"></span>
+    <h1>말결</h1>
+    <span class="ver">말투 따라하기 · 실제 목소리 채점판<br>Chrome · Safari에서 마이크로 바로 도전</span>
+  </header>
+  <p class="intro">① 챌린지를 고르고 → ② 듣고 따라 말하면 → ③ 점수·칭호·코칭이 나와요. 목소리의 높낮이(억양)와 말한 표현을 함께 봐요.</p>
+
+  <!-- ① 챌린지 고르기 -->
+  <section class="step" id="step1">
+    <div class="stepTitle"><span class="num">1</span><h2>챌린지 고르기</h2></div>
+    <nav class="tabs" id="catTabs" role="tablist" aria-label="챌린지 종류"></nav>
+    <div class="chosen" id="chosenBar" hidden>
+      <span id="chosenTxt"></span>
+      <button class="btn small" id="changeBtn" type="button">다른 문장 고르기</button>
+    </div>
+    <div class="cards" id="challengeList"></div>
+  </section>
+
+  <!-- ② 듣고 따라하기 -->
+  <section class="step" id="step2" hidden>
+    <div class="stepTitle"><span class="num">2</span><h2>듣고 따라하기</h2></div>
+    <div class="card" id="stageCard">
+      <span class="badge" id="sBadge"></span>
+      <h3 class="name" id="sName"></h3>
+      <p class="sentence" id="sText"></p>
+      <p class="tip" id="sTip"></p>
+      <div class="modeRow" id="modeRow" hidden>
+        <button class="chip" id="btnModeDialect" type="button" aria-pressed="true">사투리로 도전</button>
+        <button class="chip" id="btnModeStandard" type="button" aria-pressed="false">표준어 교정 모드</button>
+      </div>
+      <div class="listenRow">
+        <button class="btn ghost" id="btnTts" type="button">목표 문장 듣기</button>
+        <button class="btn ghost" id="btnMelody" type="button">억양 멜로디 듣기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="micTop">
+        <b>실제 마이크로 말하기</b>
+        <span class="pill" id="micBadge">확인 전</span>
+        <button class="switch" id="micEnableToggle" type="button" title="마이크 기능 켜기/끄기"><i id="micEnableDot"></i><span id="micEnableLabel">켜짐</span></button>
+      </div>
+      <div class="micSettings">
+        <select id="micDeviceSelect" aria-label="마이크 장치">
+          <option value="">기본 마이크 장치 (자동 선택)</option>
+        </select>
+        <button class="btn small" id="micTestBtn" type="button">권한 허용 · 테스트</button>
+      </div>
+      <div class="levelWrap" id="micLevelWrap" hidden>
+        <div class="levelBar"><i id="micLevelBar"></i></div>
+        <p class="levelLabel" id="micLevelLabel">마이크에 대고 “아—” 말해보세요</p>
+      </div>
+      <div class="recRow">
+        <button class="btn primary big" id="recordBtn" type="button">녹음 시작</button>
+        <button class="btn ghost" id="playMyVoiceBtn" type="button" disabled>내 목소리 듣기</button>
+      </div>
+      <div class="liveRec" id="liveRecStatus" hidden>
+        <span><b><i></i><i></i><i></i></b>녹음 중 · 다 말한 뒤 버튼을 다시 누르세요</span>
+        <span id="liveHzOrSilence">수음 중</span>
+      </div>
+      <div class="alert" id="speechAlert" hidden></div>
+      <div class="fileRow">
+        <label class="btn small" for="audioFileInput">녹음 파일 올려 채점</label>
+        <input id="audioFileInput" type="file" accept="audio/*" hidden>
+        <span class="muted">마이크가 막히면 파일로도 돼요 (.wav · .mp3 · .m4a · .webm)</span>
+      </div>
+      <details class="guide" id="micGuide">
+        <summary>마이크 권한이 안 열릴 때</summary>
+        <div class="guideBody">
+          <p><b>Chrome · Edge (PC)</b> — 주소창 왼쪽 자물쇠/사이트 정보 아이콘 → 마이크 → 허용 → 페이지 새로고침</p>
+          <p><b>Safari (iPhone · Mac)</b> — 주소창 왼쪽 메뉴 아이콘 → 웹사이트 설정 → 마이크 → 허용</p>
+          <p><b>미리보기·메신저 안에서 열었을 때</b> — 그 창은 마이크가 막혀 있을 수 있어요. 이 파일을 내려받아 Chrome·Safari에서 직접 열면 권한 팝업이 바로 뜹니다.</p>
+          <div class="acts"><button class="btn small" id="permRetryBtn" type="button">마이크 권한 다시 요청</button></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ③ 점수 · 칭호 · 코칭 -->
+  <section class="step" id="step3" hidden>
+    <div class="stepTitle"><span class="num">3</span><h2>점수 · 칭호 · 코칭</h2></div>
+
+    <div class="card scoreCard">
+      <div class="scoreHead">
+        <div><span class="scoreBig" id="finalScoreVal">-</span><span class="scoreUnit">점</span></div>
+        <div class="scoreMeta">
+          <span class="pill" id="passBadge">채점 대기</span>
+          <span class="pill" id="srcBadge">가이드라인</span>
+        </div>
+      </div>
+      <p class="funTitle" id="funTitle">아직 칭호가 없어요</p>
+      <p class="coachLine" id="coachLine">녹음하고 채점하면 한 줄 코칭이 여기에 나와요.</p>
+      <div class="bars">
+        <div class="barRow"><span>억양 (60%)</span><div class="bar"><i id="pitchBar"></i></div><b id="pitchMini">-</b></div>
+        <div class="barRow"><span>어절 (40%)</span><div class="bar"><i class="lex" id="lexBar"></i></div><b id="lexMini">-</b></div>
+      </div>
+    </div>
+
+    <div class="card chartCard">
+      <div class="legend">
+        <span><i></i>목표 라인</span>
+        <span class="me"><i></i>내 목소리 라인</span>
+      </div>
+      <svg id="pitchSvg" viewBox="0 0 360 240" role="img" aria-label="목표 억양과 내 목소리 억양 곡선 비교"></svg>
+    </div>
+
+    <div class="card">
+      <h3 class="h3">어절별 결과</h3>
+      <div class="chips" id="tokenChipRow"></div>
+      <p class="muted" id="compareTextBox" style="margin-top:8px"></p>
+      <h3 class="h3">피드백</h3>
+      <div class="fbList" id="feedbackList"><p class="muted">녹음하고 채점하면 어절·억양별 피드백이 여기에 표시됩니다.</p></div>
+    </div>
+
+    <div class="row2">
+      <button class="btn ghost" id="againBtn" type="button">다시 도전</button>
+      <button class="btn primary" id="nextChallengeBtn" type="button">다음 챌린지</button>
+    </div>
+  </section>
+
+  <!-- 개발자 상세 패널 -->
+  <details class="dev" id="devPanel">
+    <summary>개발자 상세 패널 (접기/펼치기)</summary>
+    <div class="devBody">
+      <dl class="kv">
+        <div><dt>DTW 억양 점수 (60%)</dt><dd id="pitchScoreVal">-</dd></div>
+        <div><dt>어절 규칙 점수 (40%)</dt><dd id="lexicalScoreVal">-</dd></div>
+        <div><dt>DTW 평균 반음 편차</dt><dd id="dtwErrVal">-</dd></div>
+        <div><dt>발화 소스</dt><dd id="sourceVal">-</dd></div>
+      </dl>
+
+      <h4>STT 텍스트 시뮬레이션 (비워 두면 목표 문장으로 채점)</h4>
+      <input id="userTextInput" type="text" placeholder="문장을 입력하거나 아래 프리셋을 눌러보세요" autocomplete="off">
+      <div class="chips" id="textPresetRow"></div>
+
+      <h4>가상 억양(F0) 프로파일로 엔진 로직 테스트 (마이크 없이 가능)</h4>
+      <select id="pitchProfileSelect" aria-label="억양 프로파일">
+        <option value="male_good">남성 저음역(110~135Hz) · 정확한 억양 패턴</option>
+        <option value="flat_standard">평탄한 톤 (강세/억양 변화 적음)</option>
+        <option value="rising_end">끝음 상승 · 억양 편차 큰 패턴</option>
+        <option value="exact_target">목표 화자와 거의 동일한 억양</option>
+        <option value="real_mic" disabled>실제 마이크 녹음값 (녹음 후 선택 가능)</option>
+      </select>
+      <button class="btn primary" id="runEvalBtn" type="button">하이브리드 채점 실행</button>
+
+      <h4>채점 결과 JSON 구조</h4>
+      <button class="btn small" id="toggleJsonBtn" type="button">JSON 구조 보기</button>
+      <pre id="jsonOutput" hidden></pre>
+    </div>
+  </details>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* =====================================================================
+     데이터 — 곡선은 반음 높낮이 10칸(뒤에서 Hz로 바꿔 기존 엔진에 넣는다).
+     tokens: t(사투리·목표 어절) / c(표준어·대응 어절) / d(대응 규칙 검사 여부)
+             s,e — 곡선판 위 어절 구간(0~9)
+     dual: 사투리↔표준어 전환 모드가 있는 문장
+     ===================================================================== */
+  var CATS = [
+    { id:'dialect', name:'사투리 챌린지' },
+    { id:'quote',   name:'명대사 따라하기' },
+    { id:'anchor',  name:'아나운서 톤' }
+  ];
+
+  var CHALLENGES = [
+    /* ---------- 사투리 챌린지 (맨 앞) ---------- */
+    { id:'d1', cat:'dialect', dual:true, badge:'경상도 · 부산', name:'쭉 올라가는 끝음', text:'이거 어디까지 올라가는 거예요~~',
+      standardForm:'이거 어디까지 올라가는 거예요?',
+      tip:'‘어디까지’부터 조금씩 올려서 ‘거예요~~’ 끝을 로켓처럼 쭉 올려요. 끌어올리는 꼬리가 포인트!',
+      dialectCurve:[-1.5,-1.0,-0.6,-0.1,0.3,0.2,0.5,0.9,1.8,3.0],
+      standardCurve:[-1.2,-1.0,-0.6,-0.2,0.2,0.0,0.3,0.5,0.9,1.2],
+      tokens:[{t:'이거',c:'이거',d:false,s:0,e:1},{t:'어디까지',c:'어디까지',d:false,s:2,e:4},{t:'올라가는',c:'올라가는',d:false,s:5,e:6},{t:'거예요~~',c:'거예요?',d:true,s:7,e:9}],
+      titles:['부산 토박이','부산 억양 새내기','아직은 서울 말씨'] },
+    { id:'d2', cat:'dialect', dual:true, badge:'경상도 · 부산', name:'툭 던지는 인사', text:'아이고, 니 밥 묵었나?',
+      standardForm:'아이고, 너 밥 먹었니?',
+      tip:'‘아이고’는 높게 툭! 가운데는 쓱 내렸다가 ‘묵었나?’ 끝만 살짝 올려 물어보세요.',
+      dialectCurve:[2.4,1.6,0.4,-0.4,-0.6,-0.2,0.2,0.8,1.8,2.6],
+      standardCurve:[2.0,1.4,0.6,0.0,-0.2,0.0,0.0,0.2,0.9,1.4],
+      tokens:[{t:'아이고,',c:'아이고,',d:false,s:0,e:1},{t:'니 밥',c:'너 밥',d:true,s:2,e:4},{t:'묵었나?',c:'먹었니?',d:true,s:5,e:9}],
+      titles:['부산 토박이','동네 형·누나 말투','아직은 어색한 억양'] },
+    { id:'d3', cat:'dialect', dual:true, badge:'경상도 · 부산', name:'재촉하는 한마디', text:'뭐하노? 얼른 온나!',
+      standardForm:'뭐 해? 얼른 와!',
+      tip:'‘뭐하노?’는 끝을 올리고, ‘얼른’은 낮게 빠르게, ‘온나!’는 톡 쏘듯 올려요.',
+      dialectCurve:[0.4,1.8,0.6,1.6,-1.4,-1.0,-0.2,0.6,1.6,2.8],
+      standardCurve:[0.6,1.4,0.6,1.0,-1.0,-0.6,0.0,0.2,0.8,1.6],
+      tokens:[{t:'뭐하노?',c:'뭐 해?',d:true,s:0,e:3},{t:'얼른',c:'얼른',d:false,s:4,e:6},{t:'온나!',c:'와!',d:true,s:7,e:9}],
+      titles:['부산 토박이','동네 형·누나 말투','아직은 어색한 억양'] },
+    { id:'d4', cat:'dialect', dual:true, badge:'전라도 · 광주', name:'통통 튀는 감탄', text:'거시기, 워매 징한 거!',
+      standardForm:'저기, 어머나 대단한 거!',
+      tip:'‘워매’에서 확 올라갔다가 ‘징한 거!’를 통통 튀게 살짝 흔들어요. 굴곡이 매력이에요.',
+      dialectCurve:[-1.0,-0.2,-0.6,0.8,2.8,2.2,0.4,1.2,2.0,2.8],
+      standardCurve:[-0.8,-0.2,-0.4,0.6,1.8,1.4,0.4,0.8,1.2,1.6],
+      tokens:[{t:'거시기,',c:'저기,',d:true,s:0,e:2},{t:'워매',c:'어머나',d:true,s:3,e:5},{t:'징한 거!',c:'대단한 거!',d:true,s:6,e:9}],
+      titles:['전라도 웃음 대장','광주 억양 새싹','아직은 표준어 쪽'] },
+    { id:'d5', cat:'dialect', dual:true, badge:'전라도 · 광주', name:'부드러운 감탄', text:'아따, 여그 밥이 겁나 맛있당께요.',
+      standardForm:'와, 여기 밥이 정말 맛있어요.',
+      tip:'‘아따’ 툭 올렸다가 내려오고, ‘겁나’에서 다시 올랐다가 끝은 사뿐히 내려요.',
+      dialectCurve:[1.9,-0.4,-0.1,-0.4,-0.2,2.1,0.1,-0.6,-1.1,-1.7],
+      standardCurve:[1.2,0.0,-0.1,-0.2,-0.2,0.6,0.2,-0.2,-0.8,-1.4],
+      tokens:[{t:'아따,',c:'와,',d:true,s:0,e:1},{t:'여그',c:'여기',d:true,s:2,e:3},{t:'밥이',c:'밥이',d:false,s:4,e:4},{t:'겁나',c:'정말',d:true,s:5,e:6},{t:'맛있당께요.',c:'맛있어요.',d:true,s:7,e:9}],
+      titles:['전라도 웃음 대장','광주 억양 새싹','아직은 표준어 쪽'] },
+    { id:'d6', cat:'dialect', dual:true, badge:'충청도', name:'느긋한 한마디', text:'그려, 뭐시라구유~ 천천히 가유',
+      standardForm:'그래, 뭐라고 그러니~ 천천히 가요.',
+      tip:'서두르지 말고 낮고 느긋하게! ‘뭐시라구유~’를 늘이고 끝만 살짝 올려요.',
+      dialectCurve:[-0.2,0.4,0.8,0.4,-0.3,0.4,-0.2,0.2,-0.1,1.0],
+      standardCurve:[-0.2,0.2,0.6,0.3,-0.2,0.2,-0.2,0.0,-0.1,0.6],
+      tokens:[{t:'그려,',c:'그래,',d:true,s:0,e:1},{t:'뭐시라구유~',c:'뭐라고 그러니~',d:true,s:2,e:5},{t:'천천히',c:'천천히',d:false,s:6,e:7},{t:'가유',c:'가요',d:true,s:8,e:9}],
+      titles:['충청도 말투 만렙','느긋한 충청 새싹','아직은 조금 급해요'] },
+    { id:'d7', cat:'dialect', dual:true, badge:'충청도', name:'부드러운 안부', text:'그려, 밥은 묵었슈? 같이 묵어유',
+      standardForm:'그래, 밥은 먹었니? 같이 먹어요.',
+      tip:'‘그려’는 짧게, ‘묵었슈?’는 부드럽게 올리고, ‘묵어유’는 느긋하게 내려놓아요.',
+      dialectCurve:[-0.4,0.2,-0.6,-0.1,0.2,1.2,-0.4,-0.8,-1.2,-1.8],
+      standardCurve:[-0.4,0.0,-0.4,0.0,0.1,0.7,-0.3,-0.6,-0.9,-1.3],
+      tokens:[{t:'그려,',c:'그래,',d:true,s:0,e:1},{t:'밥은',c:'밥은',d:false,s:2,e:3},{t:'묵었슈?',c:'먹었니?',d:true,s:4,e:5},{t:'같이',c:'같이',d:false,s:6,e:7},{t:'묵어유',c:'먹어요',d:true,s:8,e:9}],
+      titles:['충청도 말투 만렙','느긋한 충청 새싹','아직은 조금 급해요'] },
+
+    /* ---------- 명대사 따라하기 ---------- */
+    { id:'q1', cat:'quote', dual:false, badge:'영화 패러디 · 어이 상실', name:'낮게 깔다가 확 올리기', text:'어이가 없네?',
+      tip:'한숨처럼 시작은 낮게 꾹 깔고, ‘없네?’에서 로켓처럼 확 올려요. 눈썹도 같이!',
+      dialectCurve:[-1.8,-1.2,-0.6,0.0,0.6,0.4,1.0,1.8,2.6,3.0],
+      tokens:[{t:'어이가',c:'어이가',d:true,s:0,e:4},{t:'없네?',c:'없네?',d:true,s:5,e:9}],
+      titles:['어이가 없네? 만렙','표정은 이미 그 장면','아직은 착한 사람'] },
+    { id:'q2', cat:'quote', dual:false, badge:'영화 패러디 · 씁쓸', name:'끝을 슬그머니 내리기', text:'이게 최선입니까?',
+      tip:'‘최선’을 한 박자 길게 늘였다가 끝을 슬그머니 내려요. 씁쓸함이 포인트!',
+      dialectCurve:[0.8,1.4,1.2,0.6,0.2,0.0,0.2,-0.6,-1.4,-2.0],
+      tokens:[{t:'이게',c:'이게',d:true,s:0,e:3},{t:'최선입니까?',c:'최선입니까?',d:true,s:4,e:9}],
+      titles:['이게 최선입니까 마스터','씁쓸함 반 스푼','억양 마스터 직전'] },
+    { id:'q3', cat:'quote', dual:false, badge:'드라마 패러디 · 당당', name:'톡톡 튀는 당당함', text:'나 아직 싱글이야!',
+      tip:'고개를 살짝 들고 ‘싱글’에 힘을 주며 톡톡! 끝은 당당하게 올려요.',
+      dialectCurve:[-0.6,0.2,0.8,-0.4,0.4,1.2,0.6,1.6,2.4,2.8],
+      tokens:[{t:'나',c:'나',d:true,s:0,e:2},{t:'아직',c:'아직',d:true,s:3,e:5},{t:'싱글이야!',c:'싱글이야!',d:true,s:6,e:9}],
+      titles:['싱글 라이프 만렙','당당한 싱글','아직은 쑥스러운'] },
+    { id:'q4', cat:'quote', dual:false, badge:'드라마 패러디 · 애틋', name:'두 번의 작은 한숨', text:'날이 좋아서… 날이 좋지 않아서…',
+      tip:'‘좋아서…’와 ‘않아서…’ 끝을 천천히 길게 내려요. 두 번의 작은 한숨처럼.',
+      dialectCurve:[0.6,1.2,0.4,-0.4,-1.0,0.2,0.8,0.0,-0.8,-1.6],
+      tokens:[{t:'날이',c:'날이',d:true,s:0,e:1},{t:'좋아서…',c:'좋아서…',d:true,s:2,e:4},{t:'날이',c:'날이',d:true,s:5,e:6},{t:'좋지 않아서…',c:'좋지 않아서…',d:true,s:7,e:9}],
+      titles:['애틋함 만렙','잔잔한 낭독가','아직은 밝은 편'] },
+    { id:'q5', cat:'quote', dual:false, badge:'드라마 클리셰 · 통쾌', name:'한 박자 멈췄다 터뜨리기', text:'내가 하면 로맨스, 남이 하면 스캔들!',
+      tip:'‘로맨스’는 달콤하게 올렸다가 한 박자 쉬고, ‘스캔들!’에서 확 터뜨려요.',
+      dialectCurve:[-0.6,0.4,1.4,1.0,-1.0,0.0,1.0,0.6,1.6,2.8],
+      tokens:[{t:'내가 하면',c:'내가 하면',d:true,s:0,e:2},{t:'로맨스,',c:'로맨스,',d:true,s:3,e:5},{t:'남이 하면',c:'남이 하면',d:true,s:6,e:7},{t:'스캔들!',c:'스캔들!',d:true,s:8,e:9}],
+      titles:['드라마 주인공 재질','통쾌한 한 방','아직은 조용한 편'] },
+
+    /* ---------- 아나운서 톤 ---------- */
+    { id:'a1', cat:'anchor', dual:false, badge:'뉴스 오프닝', name:'정석 오프닝', text:'안녕하십니까, 9시 뉴스입니다.',
+      tip:'‘안녕하십니까’는 반듯하게, ‘뉴스입니다’는 끝을 단호하게 내리며 또박또박!',
+      dialectCurve:[0.8,0.8,0.6,0.4,0.3,0.2,0.0,-0.4,-1.0,-1.8],
+      tokens:[{t:'안녕하십니까,',c:'안녕하십니까,',d:true,s:0,e:3},{t:'9시',c:'9시',d:true,s:4,e:5},{t:'뉴스입니다.',c:'뉴스입니다.',d:true,s:6,e:9}],
+      titles:['9시 뉴스 앵커 데뷔','주말 앵커 지망생','아직은 인터뷰이'] },
+    { id:'a2', cat:'anchor', dual:false, badge:'날씨', name:'밝게 반올림 후 사뿐', text:'내일은 전국이 맑겠습니다.',
+      tip:'날씨 지도를 짚듯 ‘전국이’를 살짝 올리고, ‘맑겠습니다’는 밝게 반올림한 뒤 사뿐히 내려요.',
+      dialectCurve:[0.4,0.6,0.2,0.0,0.4,0.2,0.6,0.2,-0.6,-1.6],
+      tokens:[{t:'내일은',c:'내일은',d:true,s:0,e:2},{t:'전국이',c:'전국이',d:true,s:3,e:5},{t:'맑겠습니다.',c:'맑겠습니다.',d:true,s:6,e:9}],
+      titles:['일기예보 스타','날씨 캐스터 새싹','아직은 청취자'] },
+    { id:'a3', cat:'anchor', dual:false, badge:'뉴스 본문', name:'차분하게 전하기', text:'오늘의 주요 소식을 전해드립니다.',
+      tip:'‘주요 소식을’은 살짝 강조하고, ‘전해드립니다’는 차분하게 내려 정리해요. 단어 사이를 살짝 띄어 읽기!',
+      dialectCurve:[0.6,0.4,0.8,0.6,0.4,0.2,0.4,0.2,-0.4,-1.2],
+      tokens:[{t:'오늘의',c:'오늘의',d:true,s:0,e:1},{t:'주요 소식을',c:'주요 소식을',d:true,s:2,e:5},{t:'전해드립니다.',c:'전해드립니다.',d:true,s:6,e:9}],
+      titles:['메인 앵커 감','뉴스룸 막내 기자','아직은 속보 읽는 중'] },
+    { id:'a4', cat:'anchor', dual:false, badge:'뉴스 클로징', name:'단정한 마무리', text:'이상으로 오늘의 뉴스를 마치겠습니다.',
+      tip:'‘이상으로’는 또박또박, ‘마치겠습니다’는 천천히, 끝음은 딱 내려 마무리!',
+      dialectCurve:[0.8,0.6,0.2,0.5,0.3,0.0,-0.3,-0.1,-0.9,-2.2],
+      tokens:[{t:'이상으로',c:'이상으로',d:true,s:0,e:2},{t:'오늘의 뉴스를',c:'오늘의 뉴스를',d:true,s:3,e:6},{t:'마치겠습니다.',c:'마치겠습니다.',d:true,s:7,e:9}],
+      titles:['뉴스 클로징 장인','차분한 마무리','아직은 말끝이 올라가요'] },
+
+    /* ---------- 기존 AI 허브 샘플 문장 (원본 데이터 유지) ---------- */
+    { id:'STD-001', cat:'dialect', dual:true, badge:'AI Hub 기본 · 경상도(부산) 면접', name:'면접 마무리 · 단정한 끝음', text:'맡은 일은 끝까지 책임지겠습니더.',
+      standardForm:'맡은 일은 끝까지 책임지겠습니다.',
+      tip:'면접처럼 또박또박. ‘책임지겠습니더’ 끝을 단정하게 내려 주세요.',
+      dialectCurve:[1.04,-0.16,2.16,0.36,2.46,-0.34,-0.88,-1.06,-1.83,-2.02],
+      standardCurve:[1.25,0.9,1.17,0.72,1.6,0.53,0.16,-0.81,-2.48,-3.85],
+      tokens:[{t:'맡은',c:'맡은',d:false,s:0,e:1},{t:'일은',c:'일은',d:false,s:2,e:3},{t:'끝까지',c:'끝까지',d:false,s:4,e:5},{t:'책임지겠습니더.',c:'책임지겠습니다.',d:true,s:6,e:9}],
+      titles:['면접 합격 말투','단정한 신입','조금 더 씩씩하게'] },
+    { id:'STD-002', cat:'dialect', dual:true, badge:'AI Hub 기본 · 경상도(부산) 일상', name:'일상 인사 · 자연스러운 억양', text:'야, 밥은 묵었나? 뭐하노, 얼른 온나.',
+      standardForm:'야, 밥은 먹었니? 뭐 해, 빨리 와.',
+      tip:'‘묵었나?’는 올리고 ‘뭐하노’는 낮췄다가 ‘온나!’에서 다시 올려요.',
+      dialectCurve:[2.82,0.12,1.55,0.62,-2.46,1.41,-0.48,-2.66,0.97,-3.48],
+      standardCurve:[0.56,-0.04,-0.40,-0.22,0.30,1.62,-0.22,0.81,-0.76,-1.88],
+      tokens:[{t:'야,',c:'야,',d:false,s:0,e:0},{t:'밥은',c:'밥은',d:false,s:1,e:2},{t:'묵었나?',c:'먹었니?',d:true,s:3,e:4},{t:'뭐하노,',c:'뭐 해,',d:true,s:5,e:6},{t:'얼른',c:'빨리',d:false,s:7,e:7},{t:'온나.',c:'와.',d:true,s:8,e:9}],
+      titles:['부산 토박이','동네 형·누나 말투','아직은 어색한 억양'] }
+  ];
+
+  /* 반음 곡선 → Hz 곡선 (기존 엔진의 F0 입력 형식) */
+  function semisToHz(arr){
+    return arr.map(function(v){ return Math.round(200 * Math.pow(2, v / 12)); });
+  }
+  CHALLENGES.forEach(function(c){
+    c.dialectF0 = semisToHz(c.dialectCurve);
+    c.standardF0 = c.dual && c.standardCurve ? semisToHz(c.standardCurve) : c.dialectF0;
+    if (!c.standardForm) c.standardForm = c.text || c.dialectForm;
+    if (!c.text) c.text = c.dialectForm || c.standardForm;
+  });
+
+  /* =====================================================================
+     상태
+     ===================================================================== */
+  var state = {
+    cat: 'dialect',
+    idx: 0,
+    mode: 'dialect',            // 'dialect' | 'standard' (dual 문장에서만)
+    opened: false,
+    lastEval: null,
+    micPermission: 'unknown',
+    micEnabled: true,
+    selectedDeviceId: '',
+    isTestingMic: false,
+    isRecording: false,
+    lastAudioUrl: null,
+    realF0Curve: null,
+    realTranscript: '',
+    jsonOpen: false
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[m]; }); }
+  function round2(v){ return Math.round(v * 100) / 100; }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+  }
+
+  function currentRaw(){ return CHALLENGES[state.idx] || CHALLENGES[0]; }
+
+  function getCurrentEntry(){
+    var raw = currentRaw();
+    var isStd = !!raw.dual && state.mode === 'standard';
+    var targetText = isStd ? raw.standardForm : raw.text;
+    var compareText = raw.dual ? (isStd ? raw.text : raw.standardForm) : '';
+    var targetF0 = isStd ? raw.standardF0 : raw.dialectF0;
+    return {
+      id: raw.id, cat: raw.cat, badge: raw.badge, name: raw.name, tip: raw.tip,
+      dual: !!raw.dual, mode: isStd ? 'standard' : 'dialect',
+      targetText: targetText, compareText: compareText, targetF0: targetF0,
+      tokens: raw.tokens.map(function(tk, idx){
+        var word = isStd ? tk.c : tk.t;
+        var counter = isStd ? tk.t : tk.c;
+        return { index: idx, word: word, counterpart: counter, isDialectPair: !!tk.d, s: tk.s, e: tk.e };
+      }),
+      presets: raw.dual
+        ? (isStd
+            ? [{ label:'표준어 정답', text: raw.standardForm }, { label:'사투리로 말해봄 (오답 예시)', text: raw.text }]
+            : [{ label:'사투리 정답', text: raw.text }, { label:'표준어로 말해봄 (오답 예시)', text: raw.standardForm }])
+        : [{ label:'또박또박 그대로', text: raw.text }]
+    };
+  }
+
+  /* =====================================================================
+     핵심 채점 엔진 (원본 유지: 반음 정규화 · DTW · 어절 규칙 · 하이브리드)
+     ===================================================================== */
+  function hzToSemitoneNormalized(f0Curve){
+    var valid = f0Curve.filter(function(v){ return v > 0; });
+    if (valid.length === 0) return [];
+    var mean = valid.reduce(function(a, b){ return a + b; }, 0) / valid.length;
+    return valid.map(function(hz){ return 12.0 * Math.log2(Math.max(hz, 1e-6) / mean); });
+  }
+
+  function dtwDistance(seqA, seqB){
+    var n = seqA.length, m = seqB.length;
+    if (n === 0 || m === 0) return { dist: Infinity, path: [] };
+    var dp = [];
+    for (var i = 0; i <= n; i++){ dp.push(new Array(m + 1).fill(Infinity)); }
+    dp[0][0] = 0;
+    for (var ii = 1; ii <= n; ii++){
+      for (var jj = 1; jj <= m; jj++){
+        var cost = Math.abs(seqA[ii - 1] - seqB[jj - 1]);
+        dp[ii][jj] = cost + Math.min(dp[ii - 1][jj], dp[ii][jj - 1], dp[ii - 1][jj - 1]);
+      }
+    }
+    var i = n, j = m, path = [];
+    while (i > 0 && j > 0){
+      path.push([i - 1, j - 1]);
+      var c1 = dp[i - 1][j - 1], c2 = dp[i - 1][j], c3 = dp[i][j - 1];
+      if (c1 <= c2 && c1 <= c3){ i--; j--; }
+      else if (c2 <= c3){ i--; }
+      else { j--; }
+    }
+    path.reverse();
+    return { dist: dp[n][m] / Math.max(path.length, 1), path: path };
+  }
+
+  function normForMatch(s){
+    return String(s).replace(/[\s?.,!~…]/g, '').toLowerCase();
+  }
+
+  function scoreLexicalRules(entry, userText){
+    var issues = [];
+    var pairs = entry.tokens.filter(function(t){ return t.isDialectPair; });
+    if (pairs.length === 0) return { score: 100.0, issues: issues };
+    var userNorm = normForMatch(userText);
+    var matched = 0;
+    pairs.forEach(function(tok){
+      var targetNorm = normForMatch(tok.word);
+      var counterNorm = normForMatch(tok.counterpart);
+      if (targetNorm && userNorm.indexOf(targetNorm) !== -1){
+        matched += 1;
+      } else if (counterNorm && counterNorm !== targetNorm && userNorm.indexOf(counterNorm) !== -1){
+        issues.push({
+          eojeol: tok.word, type: 'lexical',
+          message: entry.mode === 'standard'
+            ? '‘' + tok.counterpart + '’ 대신 표준 표현 ‘' + tok.word + '’로 말해 보세요.'
+            : '표준어 ‘' + tok.counterpart + '’ 대신 지역 표현 ‘' + tok.word + '’을 살려 보세요.'
+        });
+      } else {
+        issues.push({
+          eojeol: tok.word, type: 'lexical',
+          message: '목표 어절 ‘' + tok.word + '’ 발음이 명확하게 인식되지 않았습니다.'
+        });
+      }
+    });
+    return { score: Math.round((matched / pairs.length) * 1000) / 10, issues: issues };
+  }
+
+  function getPresetF0Curve(profile, targetF0){
+    if (profile === 'real_mic' && state.realF0Curve) return state.realF0Curve;
+    if (profile === 'exact_target') return targetF0.slice();
+    if (profile === 'male_good') return targetF0.map(function(hz, i){ return Math.round(hz * 0.62 + (i === 4 ? 10 : 0)); });
+    if (profile === 'flat_standard'){
+      var avg = targetF0.reduce(function(a, b){ return a + b; }, 0) / targetF0.length;
+      return targetF0.map(function(_, i){ return Math.round(avg + (i === 4 ? 8 : (i >= 8 ? -6 : (i % 2 === 0 ? 2 : -2)))); });
+    }
+    if (profile === 'rising_end') return targetF0.map(function(hz, i){ return Math.round(i >= 6 ? hz + (i - 5) * 11 : hz); });
+    return targetF0.slice();
+  }
+
+  function evaluateSpeaking(entry, userText, userF0, sourceLabel){
+    var lex = scoreLexicalRules(entry, userText);
+    var userSt = hzToSemitoneNormalized(userF0);
+    var targetSt = hzToSemitoneNormalized(entry.targetF0);
+    var dtw = dtwDistance(userSt, targetSt);
+    var dist = dtw.dist, path = dtw.path;
+    var pitchScore = Math.round(Math.max(40, Math.min(100, 100 - dist * 13.5)) * 10) / 10;
+
+    var pitchIssues = [];
+    var weakTokenIndices = [];
+    var numTokens = entry.tokens.length;
+    var targetLen = targetSt.length;
+    if (path.length && numTokens > 0 && targetLen > 0){
+      entry.tokens.forEach(function(tok, tIdx){
+        var s = Math.floor((tIdx * targetLen) / numTokens);
+        var e = Math.max(s + 1, Math.floor(((tIdx + 1) * targetLen) / numTokens));
+        var diffs = path.filter(function(p){ return p[1] >= s && p[1] < e; }).map(function(p){ return userSt[p[0]] - targetSt[p[1]]; });
+        if (diffs.length === 0) return;
+        var avgDiff = diffs.reduce(function(a, b){ return a + b; }, 0) / diffs.length;
+        if (Math.abs(avgDiff) >= 1.3){
+          weakTokenIndices.push(tIdx);
+          var dir = avgDiff > 0 ? '높습니다' : '낮습니다';
+          var act = avgDiff > 0 ? '조금 낮춰' : '살짝 올려';
+          pitchIssues.push({
+            eojeol: tok.word, type: 'pitch',
+            diffSemitones: Math.round(avgDiff * 100) / 100,
+            message: '‘' + tok.word + '’ 억양이 목표보다 ' + Math.abs(avgDiff).toFixed(1) + '반음 ' + dir + '. 톤을 ' + act + ' 보세요.'
+          });
+        }
+      });
+    }
+
+    var finalScore = Math.round((lex.score * 0.4 + pitchScore * 0.6) * 10) / 10;
+    return {
+      utteranceId: entry.id,
+      mode: entry.mode,
+      targetText: entry.targetText,
+      userText: userText,
+      sourceLabel: sourceLabel,
+      scores: { final: finalScore, lexical: lex.score, pitchDTW: pitchScore },
+      dtwMeanSemitoneError: Math.round(dist * 100) / 100,
+      passed: finalScore >= 85.0,
+      weakTokenIndices: Array.from(new Set(weakTokenIndices)),
+      feedback: lex.issues.concat(pitchIssues),
+      targetSt: targetSt.map(round2),
+      userSt: userSt.map(round2),
+      wordSegments: entry.tokens.map(function(t){ return { word: t.word, s: t.s, e: t.e }; })
+    };
+  }
+
+  /* =====================================================================
+     Web Audio 피치 추출 · 10초 무음 자동 종료 (원본 유지)
+     ===================================================================== */
+  function detectPitchAutocorrelate(buf, sampleRate){
+    var rms = 0;
+    for (var i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / buf.length);
+    if (rms < 0.015) return -1;
+    var r1 = 0, r2 = buf.length - 1, thres = 0.2;
+    for (var a = 0; a < buf.length / 2; a++){
+      if (Math.abs(buf[a]) < thres){ r1 = a; break; }
+    }
+    for (var b = 1; b < buf.length / 2; b++){
+      if (Math.abs(buf[buf.length - b]) < thres){ r2 = buf.length - b; break; }
+    }
+    var trimmed = buf.slice(r1, r2);
+    var size = trimmed.length;
+    if (size < 64) return -1;
+    var c = new Array(size).fill(0);
+    for (var x = 0; x < size; x++){
+      for (var y = 0; y < size - x; y++) c[x] += trimmed[y] * trimmed[y + x];
+    }
+    var d = 0;
+    while (d < size - 1 && c[d] > c[d + 1]) d++;
+    var maxVal = -1, maxPos = -1;
+    for (var k = d; k < size; k++){
+      if (c[k] > maxVal){ maxVal = c[k]; maxPos = k; }
+    }
+    if (maxPos <= 0 || c[0] <= 0 || (c[maxPos] / c[0]) < 0.35) return -1;
+    var freq = sampleRate / maxPos;
+    if (freq < 75 || freq > 360) return -1;
+    return freq;
+  }
+
+  function resampleTo10Hz(pitches){
+    var valid = pitches.filter(function(v){ return v >= 75 && v <= 360; });
+    if (valid.length < 6) return null;
+    var out = [];
+    for (var i = 0; i < 10; i++){
+      var s = Math.floor((i * valid.length) / 10);
+      var e = Math.max(s + 1, Math.floor(((i + 1) * valid.length) / 10));
+      var slice = valid.slice(s, e);
+      out.push(slice.reduce(function(a, b){ return a + b; }, 0) / slice.length);
+    }
+    return out;
+  }
+
+  function describeMicError(err){
+    var name = (err && err.name) ? err.name : 'UnknownError';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError'){
+      return '마이크 권한이 차단되었습니다 (' + name + '). 미리보기 창에서는 브라우저 보안 정책상 마이크 팝업이 막힐 수 있습니다. 이 파일을 내려받아 Chrome·Safari에서 직접 열거나, 아래 ‘녹음 파일 올려 채점’을 이용해 주세요.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError'){
+      return '연결된 마이크 장치를 찾을 수 없습니다 (' + name + '). 이어폰·마이크 연결을 확인해 주세요.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError'){
+      return '다른 앱(화상회의·녹음기 등)이 마이크를 사용 중이라 열 수 없습니다 (' + name + '). 다른 앱을 닫고 다시 시도해 주세요.';
+    }
+    if (name === 'SecurityError'){
+      return '보안 환경(HTTPS 또는 로컬 파일)이 아니어서 마이크를 열 수 없습니다 (' + name + ').';
+    }
+    return '마이크를 시작하지 못했습니다 (' + name + '). 권한 설정이나 파일 업로드를 이용해 주세요.';
+  }
+
+  /* --- 마이크 장치 목록 · 제약 --- */
+  var micTestStream = null, micTestCtx = null, micTestRaf = null;
+  var recStream = null, recCtx = null, recAnalyser = null, recRaf = null;
+  var mediaRecorder = null, recChunks = [], recPitches = [];
+  var recognition = null, liveTranscript = '';
+  var silenceInterval = null, safetyTimer = null, lastVoiceAt = 0;
+
+  function refreshMicDevices(){
+    var sel = $('micDeviceSelect');
+    if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    return navigator.mediaDevices.enumerateDevices().then(function(devices){
+      var inputs = devices.filter(function(d){ return d.kind === 'audioinput'; });
+      if (inputs.length === 0) return;
+      sel.innerHTML = '<option value="">기본 마이크 장치 (자동 선택)</option>' + inputs.map(function(d, i){
+        var label = d.label || ('마이크 ' + (i + 1));
+        var selected = d.deviceId === state.selectedDeviceId ? ' selected' : '';
+        return '<option value="' + esc(d.deviceId) + '"' + selected + '>' + esc(label) + '</option>';
+      }).join('');
+    }).catch(function(){});
+  }
+
+  function getAudioConstraints(){
+    var base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (state.selectedDeviceId){
+      return { audio: Object.assign({}, base, { deviceId: { exact: state.selectedDeviceId } }) };
+    }
+    return { audio: base };
+  }
+
+  function updateMicEnableUI(){
+    var btn = $('micEnableToggle'), lbl = $('micEnableLabel');
+    if (!btn || !lbl) return;
+    if (state.micEnabled){ btn.className = 'switch'; lbl.textContent = '켜짐'; }
+    else { btn.className = 'switch off'; lbl.textContent = '꺼짐'; }
+  }
+
+  function setSpeechAlert(msg, showPermGuide){
+    var box = $('speechAlert');
+    if (!msg){ box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = '<div>' + esc(msg) + (showPermGuide
+      ? '<div class="acts"><button class="btn small" id="openPermGuideBtn" type="button">권한 허용 방법 보기</button><button class="btn small" id="inlineRetryMicBtn" type="button">권한 다시 요청</button></div>'
+      : '') + '</div>';
+    box.hidden = false;
+    var g = $('openPermGuideBtn');
+    if (g) g.addEventListener('click', function(){ $('micGuide').open = true; $('micGuide').scrollIntoView({ behavior:'smooth', block:'center' }); });
+    var r = $('inlineRetryMicBtn');
+    if (r) r.addEventListener('click', function(){ toggleMicTest(); });
+  }
+
+  function checkMicPermission(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.micPermission = 'unsupported';
+      updateMicBadge();
+      return Promise.resolve();
+    }
+    if (navigator.permissions && navigator.permissions.query){
+      return navigator.permissions.query({ name: 'microphone' }).then(function(status){
+        state.micPermission = status.state;
+        status.onchange = function(){ state.micPermission = status.state; updateMicBadge(); };
+        updateMicBadge();
+      }).catch(function(){
+        state.micPermission = 'prompt';
+        updateMicBadge();
+      });
+    }
+    state.micPermission = 'prompt';
+    updateMicBadge();
+    return Promise.resolve();
+  }
+
+  function updateMicBadge(){
+    var el = $('micBadge');
+    var map = {
+      granted: ['승인됨', 'pill ok'],
+      prompt: ['권한 필요', 'pill warn'],
+      denied: ['차단됨', 'pill bad'],
+      unsupported: ['지원 불가', 'pill'],
+      unknown: ['확인 전', 'pill']
+    };
+    var m = map[state.micPermission] || map.unknown;
+    el.textContent = m[0];
+    el.className = m[1];
+    var testBtn = $('micTestBtn');
+    testBtn.textContent = state.isTestingMic ? '테스트 종료' : (state.micPermission === 'granted' ? '입력 볼륨 테스트' : '권한 허용 · 테스트');
+  }
+
+  /* --- 마이크 레벨 테스트 --- */
+  function stopMicTest(){
+    state.isTestingMic = false;
+    $('micLevelWrap').hidden = true;
+    if (micTestRaf){ cancelAnimationFrame(micTestRaf); micTestRaf = null; }
+    if (micTestStream){ micTestStream.getTracks().forEach(function(t){ t.stop(); }); micTestStream = null; }
+    if (micTestCtx){ try { micTestCtx.close(); } catch (e) {} micTestCtx = null; }
+    updateMicBadge();
+  }
+
+  function toggleMicTest(){
+    if (state.isTestingMic){ stopMicTest(); return Promise.resolve(); }
+    if (!state.micEnabled){
+      setSpeechAlert('마이크 기능이 ‘꺼짐’ 상태입니다. 위쪽의 ‘꺼짐’ 버튼을 눌러 먼저 켜 주세요.');
+      return Promise.resolve();
+    }
+    if (state.isRecording){ showToast('녹음을 먼저 마쳐 주세요.'); return Promise.resolve(); }
+    setSpeechAlert('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.micPermission = 'unsupported';
+      updateMicBadge();
+      setSpeechAlert('이 환경에서는 마이크 권한 팝업이 제한됩니다. 이 파일을 브라우저에서 직접 열면 바로 허용할 수 있어요.', true);
+      return Promise.resolve();
+    }
+    return navigator.mediaDevices.getUserMedia(getAudioConstraints()).then(function(stream){
+      return refreshMicDevices().then(function(){
+        state.micPermission = 'granted';
+        state.isTestingMic = true;
+        micTestStream = stream;
+        $('micLevelWrap').hidden = false;
+        updateMicBadge();
+
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx){
+          micTestCtx = new Ctx();
+          var src = micTestCtx.createMediaStreamSource(stream);
+          var analyser = micTestCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          src.connect(analyser);
+          var buf = new Float32Array(analyser.fftSize);
+          var loop = function(){
+            if (!state.isTestingMic) return;
+            analyser.getFloatTimeDomainData(buf);
+            var rms = 0;
+            for (var i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+            var lvl = Math.min(100, Math.round(Math.sqrt(rms / buf.length) * 420));
+            $('micLevelBar').style.width = lvl + '%';
+            $('micLevelLabel').textContent = lvl > 12 ? '음성 입력 정상 감지 중!' : '마이크에 대고 “아—” 말해보세요';
+            micTestRaf = requestAnimationFrame(loop);
+          };
+          micTestRaf = requestAnimationFrame(loop);
+        }
+        showToast('마이크 권한이 승인되었습니다.');
+      });
+    }).catch(function(e){
+      state.micPermission = (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) ? 'prompt' : 'denied';
+      updateMicBadge();
+      setSpeechAlert(describeMicError(e), true);
+    });
+  }
+
+  /* --- 녹음 --- */
+  function cleanupRecording(){
+    clearInterval(silenceInterval);
+    clearTimeout(safetyTimer);
+    silenceInterval = null;
+    safetyTimer = null;
+    if (recRaf){ cancelAnimationFrame(recRaf); recRaf = null; }
+    if (recognition){ try { recognition.stop(); } catch (e) {} recognition = null; }
+    if (mediaRecorder && mediaRecorder.state !== 'inactive'){ try { mediaRecorder.stop(); } catch (e) {} }
+    if (recStream){ recStream.getTracks().forEach(function(t){ t.stop(); }); recStream = null; }
+    if (recCtx){ try { recCtx.close(); } catch (e) {} recCtx = null; }
+    recAnalyser = null;
+    state.isRecording = false;
+    $('liveRecStatus').hidden = true;
+    var btn = $('recordBtn');
+    btn.className = 'btn primary big';
+    btn.textContent = '녹음 시작';
+  }
+
+  function toggleRecord(){
+    if (state.isRecording){ stopRecord('manual'); return Promise.resolve(); }
+    if (!state.micEnabled){
+      setSpeechAlert('마이크 기능이 ‘꺼짐’ 상태입니다. 위쪽의 ‘꺼짐’ 버튼을 눌러 마이크를 먼저 켜 주세요.');
+      return Promise.resolve();
+    }
+    stopMicTest();
+    setSpeechAlert('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.micPermission = 'unsupported';
+      updateMicBadge();
+      setSpeechAlert('이 환경에서는 마이크를 사용할 수 없습니다. 아래 ‘녹음 파일 올려 채점’이나 개발자 상세 패널의 가상 억양 테스트를 이용해 주세요.', true);
+      return Promise.resolve();
+    }
+    return navigator.mediaDevices.getUserMedia(getAudioConstraints()).then(function(stream){
+      return refreshMicDevices().then(function(){
+        state.micPermission = 'granted';
+        updateMicBadge();
+        recStream = stream;
+        recPitches = [];
+        recChunks = [];
+        liveTranscript = '';
+        lastVoiceAt = Date.now();
+        state.isRecording = true;
+
+        var btn = $('recordBtn');
+        btn.className = 'btn recording big';
+        btn.textContent = '녹음 완료 · 채점하기';
+        $('liveRecStatus').hidden = false;
+
+        if (typeof MediaRecorder !== 'undefined'){
+          try {
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = function(ev){ if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+            mediaRecorder.onstop = function(){
+              if (recChunks.length > 0 && state.realF0Curve){
+                if (state.lastAudioUrl){ try { URL.revokeObjectURL(state.lastAudioUrl); } catch (e) {} }
+                state.lastAudioUrl = URL.createObjectURL(new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' }));
+                $('playMyVoiceBtn').disabled = false;
+              }
+            };
+            mediaRecorder.start();
+          } catch (e){ mediaRecorder = null; }
+        }
+
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx){
+          recCtx = new Ctx();
+          var src = recCtx.createMediaStreamSource(stream);
+          recAnalyser = recCtx.createAnalyser();
+          recAnalyser.fftSize = 2048;
+          src.connect(recAnalyser);
+          var buf = new Float32Array(recAnalyser.fftSize);
+          var sampleLoop = function(){
+            if (!state.isRecording || !recAnalyser) return;
+            recAnalyser.getFloatTimeDomainData(buf);
+            var hz = detectPitchAutocorrelate(buf, recCtx.sampleRate);
+            if (hz > 0){
+              lastVoiceAt = Date.now();
+              recPitches.push(hz);
+              $('liveHzOrSilence').textContent = Math.round(hz) + ' Hz';
+            }
+            recRaf = requestAnimationFrame(sampleLoop);
+          };
+          recRaf = requestAnimationFrame(sampleLoop);
+        }
+
+        var RecCls = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (RecCls){
+          try {
+            recognition = new RecCls();
+            recognition.lang = 'ko-KR';
+            recognition.interimResults = true;
+            recognition.continuous = true;
+            recognition.onresult = function(ev){
+              var t = '';
+              for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+              liveTranscript = t.trim();
+            };
+            recognition.start();
+          } catch (e){ recognition = null; }
+        }
+
+        silenceInterval = setInterval(function(){
+          if (!state.isRecording) return;
+          var silentSec = Math.floor((Date.now() - lastVoiceAt) / 1000);
+          if (silentSec >= 1){ $('liveHzOrSilence').textContent = '무음 ' + silentSec + '/10초'; }
+          if (Date.now() - lastVoiceAt >= 10000){ stopRecord('silence_timeout'); }
+        }, 250);
+
+        safetyTimer = setTimeout(function(){ if (state.isRecording) stopRecord('manual'); }, 30000);
+      });
+    }).catch(function(e){
+      state.micPermission = (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) ? 'prompt' : 'denied';
+      updateMicBadge();
+      cleanupRecording();
+      setSpeechAlert(describeMicError(e), true);
+    });
+  }
+
+  function enableRealMicOption(){
+    var sel = $('pitchProfileSelect');
+    var opt = null;
+    for (var i = 0; i < sel.options.length; i++){ if (sel.options[i].value === 'real_mic') opt = sel.options[i]; }
+    if (opt){ opt.disabled = false; opt.textContent = '실제 음성(녹음/업로드 파일)'; }
+    sel.value = 'real_mic';
+  }
+
+  function getEvalText(entry){
+    var typed = $('userTextInput').value.trim();
+    return typed || entry.targetText;
+  }
+
+  function stopRecord(reason){
+    if (!state.isRecording) return;
+    var pitchesCopy = recPitches.slice();
+    var textCopy = liveTranscript;
+    cleanupRecording();
+
+    if (reason === 'silence_timeout'){
+      state.realF0Curve = null;
+      setSpeechAlert('10초 이상 말하지 않아 말하기가 중단되었습니다. 준비되면 녹음 시작을 다시 눌러 주세요.');
+      showToast('10초 이상 말하지 않아 말하기가 중단되었습니다.');
+      return;
+    }
+
+    var norm = resampleTo10Hz(pitchesCopy);
+    if (!norm){
+      state.realF0Curve = null;
+      setSpeechAlert('음성이 충분히 감지되지 않아 점수를 계산하지 않았습니다. 마이크 가까이에서 문장을 또렷하게 말해보세요.');
+      showToast('음성이 감지되지 않았습니다.');
+      return;
+    }
+
+    state.realF0Curve = norm;
+    state.realTranscript = textCopy;
+    enableRealMicOption();
+
+    var entry = getCurrentEntry();
+    if (textCopy) $('userTextInput').value = textCopy;
+    state.lastEval = evaluateSpeaking(entry, getEvalText(entry), norm, '실제 마이크');
+    renderResults();
+    showToast('실제 마이크 채점 완료 (' + state.lastEval.scores.final + '점)');
+  }
+
+  /* --- 오디오 파일 업로드 --- */
+  function handleAudioFileUpload(file){
+    if (!file) return;
+    setSpeechAlert('');
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx){
+      setSpeechAlert('이 브라우저에서는 오디오 파일 분석을 지원하지 않습니다.');
+      return;
+    }
+    showToast('녹음 파일 억양 분석 중…');
+    file.arrayBuffer().then(function(arrayBuf){
+      var tmpCtx = new Ctx();
+      return tmpCtx.decodeAudioData(arrayBuf).then(function(audioBuf){
+        var channel = audioBuf.getChannelData(0);
+        var sr = audioBuf.sampleRate;
+        var winSize = 2048, hopSize = 1024;
+        var pitches = [];
+        for (var offset = 0; offset + winSize < channel.length; offset += hopSize){
+          var slice = channel.subarray(offset, offset + winSize);
+          var hz = detectPitchAutocorrelate(slice, sr);
+          if (hz > 0) pitches.push(hz);
+        }
+        try { tmpCtx.close(); } catch (e) {}
+
+        var norm = resampleTo10Hz(pitches);
+        if (!norm){
+          setSpeechAlert('올린 파일에서 충분한 목소리 억양이 감지되지 않았습니다. 소리가 또렷한 파일로 다시 시도해 주세요.');
+          return;
+        }
+        if (state.lastAudioUrl){ try { URL.revokeObjectURL(state.lastAudioUrl); } catch (e) {} }
+        state.lastAudioUrl = URL.createObjectURL(file);
+        $('playMyVoiceBtn').disabled = false;
+
+        state.realF0Curve = norm;
+        enableRealMicOption();
+        var entry = getCurrentEntry();
+        state.lastEval = evaluateSpeaking(entry, getEvalText(entry), norm, '업로드 음성');
+        renderResults();
+        showToast('파일 억양 채점 완료 (' + state.lastEval.scores.final + '점)');
+      });
+    }).catch(function(){
+      setSpeechAlert('오디오 파일을 해독하지 못했습니다. .wav, .mp3, .m4a, .webm 형식을 사용해 주세요.');
+    });
+  }
+
+  /* =====================================================================
+     목표 듣기 (TTS) · 억양 멜로디 (AudioContext)
+     ===================================================================== */
+  var melodyCtx = null, melodyNodes = [], melodyTimer = null, melodyBusy = false;
+
+  function setMelodyBusy(b){ melodyBusy = b; $('btnMelody').style.opacity = b ? '0.55' : ''; }
+  function stopMelody(){
+    clearTimeout(melodyTimer); melodyTimer = null;
+    melodyNodes.forEach(function(n){ try { n.stop(0); } catch (e) {} });
+    melodyNodes = [];
+    setMelodyBusy(false);
+  }
+  function getMelodyCtx(){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!melodyCtx){ try { melodyCtx = new AC(); } catch (e) { return null; } }
+    if (melodyCtx.state === 'suspended'){ try { melodyCtx.resume(); } catch (e) {} }
+    return melodyCtx;
+  }
+  function playMelodyFromF0(f0){
+    if (melodyBusy){ stopMelody(); return; }
+    var ctx = getMelodyCtx();
+    if (!ctx){ showToast('이 브라우저에서는 억양 소리를 낼 수 없어요.'); return; }
+    stopMelody();
+    var st = hzToSemitoneNormalized(f0);
+    var stepDur = 0.24;
+    var t = ctx.currentTime + 0.06;
+    var master = ctx.createGain();
+    master.gain.value = 0.85;
+    master.connect(ctx.destination);
+    st.forEach(function(v){
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 196 * Math.pow(2, v / 12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.26, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + stepDur - 0.015);
+      osc.connect(g); g.connect(master);
+      osc.start(t); osc.stop(t + stepDur);
+      melodyNodes.push(osc);
+      t += stepDur;
+    });
+    setMelodyBusy(true);
+    melodyTimer = setTimeout(function(){
+      try { master.disconnect(); } catch (e) {}
+      melodyNodes = []; setMelodyBusy(false);
+    }, (t - ctx.currentTime) * 1000 + 120);
+  }
+  function speakTarget(text){
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance === 'undefined'){
+      showToast('이 브라우저에서는 음성 합성을 지원하지 않습니다.');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      u.rate = 0.86;
+      window.speechSynthesis.speak(u);
+      showToast('목표 문장 재생 중…');
+    } catch (e){
+      showToast('이 브라우저에서는 음성 합성을 지원하지 않습니다.');
+    }
+  }
+
+  /* =====================================================================
+     화면 그리기
+     ===================================================================== */
+  function renderTabs(){
+    var tabsEl = $('catTabs');
+    tabsEl.innerHTML = CATS.map(function(c){
+      var sel = c.id === state.cat ? 'true' : 'false';
+      return '<button class="tab" type="button" role="tab" aria-selected="' + sel + '" data-cat="' + c.id + '">' + esc(c.name) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(tabsEl.querySelectorAll('.tab'), function(btn){
+      btn.addEventListener('click', function(){
+        state.cat = btn.getAttribute('data-cat');
+        $('challengeList').hidden = false;
+        $('chosenBar').hidden = true;
+        renderTabs();
+        renderList();
+      });
+    });
+  }
+
+  function renderList(){
+    var listEl = $('challengeList');
+    var items = [];
+    CHALLENGES.forEach(function(c, i){ if (c.cat === state.cat) items.push({ c: c, i: i }); });
+    listEl.innerHTML = items.map(function(it){
+      var c = it.c;
+      var on = state.opened && it.i === state.idx ? ' on' : '';
+      return '<button class="chCard' + on + '" type="button" data-idx="' + it.i + '" data-cat="' + c.cat + '">' +
+        '<span class="badge">' + esc(c.badge) + '</span>' +
+        '<span class="ctext">' + esc(c.text) + '</span>' +
+        '<span class="csub">' + esc(c.name) + (c.dual ? ' · 표준어 전환 가능' : '') + '</span>' +
+        '</button>';
+    }).join('');
+    Array.prototype.forEach.call(listEl.querySelectorAll('.chCard'), function(btn){
+      btn.addEventListener('click', function(){ openChallenge(Number(btn.getAttribute('data-idx')), true); });
+    });
+  }
+
+  function renderStage(){
+    var raw = currentRaw();
+    var entry = getCurrentEntry();
+    $('stageCard').setAttribute('data-cat', raw.cat);
+    $('sBadge').textContent = raw.badge;
+    $('sName').textContent = raw.name;
+    $('sText').textContent = entry.targetText;
+    $('sTip').textContent = raw.tip;
+    $('modeRow').hidden = !raw.dual;
+    $('btnModeDialect').setAttribute('aria-pressed', state.mode === 'dialect' ? 'true' : 'false');
+    $('btnModeStandard').setAttribute('aria-pressed', state.mode === 'standard' ? 'true' : 'false');
+    $('chosenTxt').innerHTML = '고른 문장 · <b>' + esc(entry.targetText) + '</b>';
+
+    var presetRow = $('textPresetRow');
+    presetRow.innerHTML = entry.presets.map(function(p, i){
+      return '<button class="chip" type="button" data-preset="' + i + '">' + esc(p.label) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(presetRow.querySelectorAll('[data-preset]'), function(btn){
+      btn.addEventListener('click', function(){
+        var p = entry.presets[Number(btn.getAttribute('data-preset'))];
+        if (p) $('userTextInput').value = p.text;
+      });
+    });
+  }
+
+  function funTitleFor(raw, score){
+    if (score >= 88) return raw.titles[0];
+    if (score >= 72) return raw.titles[1];
+    return raw.titles[2];
+  }
+
+  function renderChart(entry, ev){
+    var svg = $('pitchSvg');
+    var targetSt = hzToSemitoneNormalized(entry.targetF0).map(round2);
+    var userSt = ev && ev.userSt && ev.userSt.length ? ev.userSt : null;
+    var all = targetSt.concat(userSt || []);
+    var lo = Math.floor(Math.min.apply(null, all) - 0.5);
+    var hi = Math.ceil(Math.max.apply(null, all) + 0.5);
+    if (hi - lo < 3){ var mid = (hi + lo) / 2; lo = mid - 1.5; hi = mid + 1.5; }
+
+    var X0 = 30, X1 = 346, YT = 16, YB = 188, LBL_Y = 220;
+    function xAt(i, n){ return X0 + (n <= 1 ? 0 : i / (n - 1)) * (X1 - X0); }
+    function yAt(v){ return YB - (v - lo) / (hi - lo) * (YB - YT); }
+
+    var out = '';
+    for (var g = Math.ceil(lo); g <= Math.floor(hi); g++){
+      var gy = yAt(g).toFixed(1);
+      out += '<line class="gline" x1="' + X0 + '" x2="' + X1 + '" y1="' + gy + '" y2="' + gy + '"></line>';
+      out += '<text class="gtxt" x="' + (X0 - 6) + '" y="' + (yAt(g) + 3.5).toFixed(1) + '" text-anchor="end">' + (g > 0 ? '+' : '') + g + '</text>';
+    }
+    out += '<text class="gtxt" x="4" y="' + (YT - 4) + '">반음</text>';
+
+    function linePath (arr, n){
+      var d = '';
+      for (var i = 0; i < arr.length; i++){
+        var x = xAt(i, n).toFixed(1), y = yAt(arr[i]).toFixed(1);
+        d += (i === 0 ? 'M' : ' L') + x + ' ' + y;
+      }
+      return d;
+    }
+
+    out += '<path class="tline" d="' + linePath(targetSt, targetSt.length) + '"></path>';
+    targetSt.forEach(function(v, i){
+      out += '<circle class="tdot" cx="' + xAt(i, targetSt.length).toFixed(1) + '" cy="' + yAt(v).toFixed(1) + '" r="2.8"></circle>';
+    });
+
+    if (userSt){
+      out += '<path class="uline" d="' + linePath(userSt, userSt.length) + '"></path>';
+      userSt.forEach(function(v, i){
+        out += '<circle class="udot" cx="' + xAt(i, userSt.length).toFixed(1) + '" cy="' + yAt(v).toFixed(1) + '" r="3"></circle>';
+      });
+    }
+
+    entry.tokens.forEach(function(tok){
+      var c = (tok.s + tok.e) / 2 / 9;
+      var x = X0 + c * (X1 - X0);
+      out += '<text class="wtxt" x="' + x.toFixed(1) + '" y="' + LBL_Y + '" text-anchor="middle">' + esc(tok.word) + '</text>';
+    });
+
+    svg.innerHTML = out;
+  }
+
+  function renderResults(){
+    var raw = currentRaw();
+    var entry = getCurrentEntry();
+    var ev = state.lastEval;
+    var isStd = entry.mode === 'standard';
+
+    /* --- ③ 점수 · 칭호 · 코칭 --- */
+    var pass = $('passBadge');
+    if (!ev){
+      $('finalScoreVal').textContent = '-';
+      pass.textContent = '채점 대기';
+      pass.className = 'pill';
+      $('funTitle').textContent = '아직 칭호가 없어요';
+      $('coachLine').textContent = '녹음하고 채점하면 한 줄 코칭이 여기에 나와요.';
+      $('srcBadge').textContent = '가이드라인';
+      $('pitchBar').style.width = '0%';
+      $('lexBar').style.width = '0%';
+      $('pitchMini').textContent = '-';
+      $('lexMini').textContent = '-';
+    } else {
+      $('finalScoreVal').textContent = String(ev.scores.final);
+      pass.textContent = ev.passed ? '통과 (85점+)' : '재연습 권장';
+      pass.className = 'pill ' + (ev.passed ? 'ok' : 'bad');
+      $('funTitle').textContent = funTitleFor(raw, ev.scores.final) + ' · ' + ev.scores.final + '점';
+      $('coachLine').textContent = (ev.passed ? '통과! ' : '한 번 더! ') + (ev.feedback.length ? ev.feedback[0].message : '어절 표현과 억양 곡선 모두 기준을 잘 맞췄어요!');
+      $('srcBadge').textContent = ev.sourceLabel;
+      $('pitchBar').style.width = Math.max(0, Math.min(100, ev.scores.pitchDTW)) + '%';
+      $('lexBar').style.width = Math.max(0, Math.min(100, ev.scores.lexical)) + '%';
+      $('pitchMini').textContent = String(ev.scores.pitchDTW);
+      $('lexMini').textContent = String(ev.scores.lexical);
+    }
+
+    /* --- 어절 칩 --- */
+    var weakSet = {};
+    if (ev) ev.weakTokenIndices.forEach(function(i){ weakSet[i] = true; });
+    var lexBad = {};
+    if (ev) ev.feedback.forEach(function(f){ if (f.type === 'lexical') lexBad[f.eojeol] = true; });
+    $('tokenChipRow').innerHTML = entry.tokens.map(function(tok, i){
+      var bad = ev ? (weakSet[i] || lexBad[tok.word]) : false;
+      var cls = 'tok' + (ev ? (bad ? ' bad' : ' ok') : '');
+      return '<span class="' + cls + '">' + esc(tok.word) + '</span>';
+    }).join('');
+
+    if (entry.dual){
+      $('compareTextBox').textContent = isStd
+        ? '표준어 교정 모드 · 비교할 사투리 표현: ' + entry.compareText
+        : '대응 표준어: ' + entry.compareText;
+    } else {
+      $('compareTextBox').textContent = '유명 대사·앵커 톤 문장은 어절 규칙 대신 또박또박 말했는지(인식된 어절)와 억양 곡선으로 채점해요.';
+    }
+
+    /* --- 피드백 --- */
+    var fbEl = $('feedbackList');
+    if (!ev){
+      fbEl.innerHTML = '<p class="muted">녹음하고 채점하면 어절·억양별 피드백이 여기에 표시됩니다.</p>';
+    } else if (ev.feedback.length === 0){
+      fbEl.innerHTML = '<div class="fb good">어절 표현과 억양 곡선 모두 기준을 잘 맞췄습니다!</div>';
+    } else {
+      fbEl.innerHTML = ev.feedback.map(function(item){
+        return '<div class="fb ' + (item.type === 'lexical' ? 'lex' : 'pitch') + '"><span class="tag">' + (item.type === 'lexical' ? '어절' : '억양') + '</span><p>' + esc(item.message) + '</p></div>';
+      }).join('');
+    }
+
+    renderChart(entry, ev);
+
+    /* --- 개발자 상세 패널 --- */
+    $('pitchScoreVal').textContent = ev ? String(ev.scores.pitchDTW) : '-';
+    $('lexicalScoreVal').textContent = ev ? String(ev.scores.lexical) : '-';
+    $('dtwErrVal').textContent = ev ? ev.dtwMeanSemitoneError + ' 반음' : '-';
+    $('sourceVal').textContent = ev ? ev.sourceLabel : '-';
+    var previewObj = ev || entry;
+    $('jsonOutput').textContent = JSON.stringify(previewObj, null, 2);
+  }
+
+  function renderAll(){
+    renderTabs();
+    renderList();
+    if (state.opened){
+      renderStage();
+      renderResults();
+    }
+  }
+
+  /* =====================================================================
+     챌린지 열기 / 모드
+     ===================================================================== */
+  function openChallenge(idx, scroll){
+    if (!CHALLENGES[idx]) return;
+    if (state.isRecording) cleanupRecording();
+    stopMicTest();
+    state.idx = idx;
+    state.cat = CHALLENGES[idx].cat;
+    state.mode = 'dialect';
+    state.opened = true;
+    state.lastEval = null;
+    state.realF0Curve = null;
+    state.realTranscript = '';
+    setSpeechAlert('');
+
+    var sel = $('pitchProfileSelect');
+    sel.value = 'male_good';
+    for (var i = 0; i < sel.options.length; i++){ if (sel.options[i].value === 'real_mic') sel.options[i].disabled = true; }
+    $('userTextInput').value = '';
+
+    $('step2').hidden = false;
+    $('step3').hidden = false;
+    $('chosenBar').hidden = false;
+    $('challengeList').hidden = true;
+
+    renderAll();
+    if (scroll && $('step2').scrollIntoView){
+      try { $('step2').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { $('step2').scrollIntoView(); }
+    }
+  }
+
+  function setMode(mode){
+    if (state.mode === mode) return;
+    state.mode = mode;
+    state.lastEval = null;
+    state.realF0Curve = null;
+    state.realTranscript = '';
+    $('userTextInput').value = '';
+    renderStage();
+    renderResults();
+  }
+
+  /* =====================================================================
+     이벤트 연결
+     ===================================================================== */
+  $('changeBtn').addEventListener('click', function(){
+    $('challengeList').hidden = false;
+    $('chosenBar').hidden = true;
+    renderList();
+  });
+  $('btnModeDialect').addEventListener('click', function(){ setMode('dialect'); });
+  $('btnModeStandard').addEventListener('click', function(){ setMode('standard'); });
+  $('btnTts').addEventListener('click', function(){ speakTarget(getCurrentEntry().targetText); });
+  $('btnMelody').addEventListener('click', function(){ playMelodyFromF0(getCurrentEntry().targetF0); });
+
+  $('micEnableToggle').addEventListener('click', function(){
+    state.micEnabled = !state.micEnabled;
+    if (!state.micEnabled){
+      stopMicTest();
+      if (state.isRecording) cleanupRecording();
+      showToast('마이크 기능을 껐습니다.');
+    } else {
+      setSpeechAlert('');
+      showToast('마이크 기능을 켰습니다.');
+    }
+    updateMicEnableUI();
+  });
+  $('micDeviceSelect').addEventListener('change', function(e){
+    state.selectedDeviceId = e.target.value;
+    showToast('마이크 입력 장치를 변경했습니다.');
+  });
+  $('audioFileInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    handleAudioFileUpload(file);
+    e.target.value = '';
+  });
+  $('micTestBtn').addEventListener('click', function(){ toggleMicTest(); });
+  $('permRetryBtn').addEventListener('click', function(){ toggleMicTest(); });
+  $('recordBtn').addEventListener('click', function(){ toggleRecord(); });
+  $('playMyVoiceBtn').addEventListener('click', function(){
+    if (!state.lastAudioUrl) return;
+    try { new Audio(state.lastAudioUrl).play(); showToast('내 녹음 목소리 재생 중…'); } catch (e) {}
+  });
+
+  $('againBtn').addEventListener('click', function(){
+    state.lastEval = null;
+    state.realF0Curve = null;
+    state.realTranscript = '';
+    $('userTextInput').value = '';
+    setSpeechAlert('');
+    renderResults();
+    showToast('다시 도전! 녹음 시작을 눌러 보세요.');
+    if ($('step2').scrollIntoView){
+      try { $('step2').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    }
+  });
+  $('nextChallengeBtn').addEventListener('click', function(){
+    openChallenge((state.idx + 1) % CHALLENGES.length, true);
+  });
+
+  /* --- 개발자 상세 패널 --- */
+  $('runEvalBtn').addEventListener('click', function(){
+    var entry = getCurrentEntry();
+    var userText = $('userTextInput').value.trim();
+    if (!userText){
+      showToast('테스트할 발화 텍스트를 입력해 주세요. (또는 프리셋을 누르세요)');
+      return;
+    }
+    var sel = $('pitchProfileSelect');
+    var profileLabel = (sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '').split(' ')[0];
+    var f0 = getPresetF0Curve(sel.value, entry.targetF0);
+    state.lastEval = evaluateSpeaking(entry, userText, f0, sel.value === 'real_mic' ? '실제 마이크' : profileLabel);
+    setSpeechAlert('');
+    renderResults();
+    showToast('채점 완료: 최종 ' + state.lastEval.scores.final + '점');
+  });
+  $('toggleJsonBtn').addEventListener('click', function(){
+    state.jsonOpen = !state.jsonOpen;
+    $('jsonOutput').hidden = !state.jsonOpen;
+    this.textContent = state.jsonOpen ? 'JSON 구조 접기' : 'JSON 구조 보기';
+  });
+
+  /* =====================================================================
+     시작
+     ===================================================================== */
+  updateMicEnableUI();
+  checkMicPermission();
+  refreshMicDevices();
+
+  /* 첫 화면: 첫 번째 챌린지를 펼쳐 두고, 목록은 ‘다른 문장 고르기’로 열 수 있게 */
+  openChallenge(0, false);
+
+  /* 테스트용 노출 (화면에는 보이지 않음) */
+  if (typeof window !== 'undefined'){
+    window.__malgyeolEngine = {
+      evaluateSpeaking: evaluateSpeaking, scoreLexicalRules: scoreLexicalRules,
+      hzToSemitoneNormalized: hzToSemitoneNormalized, dtwDistance: dtwDistance,
+      resampleTo10Hz: resampleTo10Hz, detectPitchAutocorrelate: detectPitchAutocorrelate,
+      CHALLENGES: CHALLENGES, getCurrentEntry: getCurrentEntry
+    };
+  }
+})();
+</script>
+</body>
+</html>
