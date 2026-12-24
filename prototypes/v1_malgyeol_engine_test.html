@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>말결 테스트 버전 — DTW 억양 · 어절 하이브리드 채점기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f4f4f0;
+      color: #16191d;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: pulseBar 0.7s ease-in-out infinite;
+      transform-origin: center;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-5">
+
+  <div class="max-w-5xl mx-auto space-y-4">
+
+    <!-- Top Header -->
+    <header class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm shrink-0">결</div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-tight">말결 엔진 테스트 버전</h1>
+          <p id="headerSubtitle" class="text-xs text-stone-500">출신 지역과 관계없이 자연스러운 표준어 스피킹 학습 · DTW 억양(60%) + 어절(40%)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 bg-stone-100 p-1 rounded-2xl self-start sm:self-auto">
+        <button id="modeStandardBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold transition">표준어 전환 모드</button>
+        <button id="modeDialectBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold transition">사투리 마스터 모드</button>
+      </div>
+    </header>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap max-w-[92%] truncate"></div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Left Column: Sample Picker + Mic + Manual Engine Test -->
+      <section class="lg:col-span-5 space-y-4">
+
+        <!-- 1. Sample Sentence Selector (AI Hub Format) -->
+        <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <i data-lucide="database" class="w-4 h-4 text-slate-600"></i>
+              테스트 문장 선택 (AI 허브 포맷)
+            </h2>
+            <span id="regionBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600"></span>
+          </div>
+          <div id="sampleList" class="space-y-2"></div>
+        </div>
+
+        <!-- 2. Mic Permission & Live Recording -->
+        <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="mic" class="w-4 h-4 text-slate-700 shrink-0"></i>
+              <span class="text-sm font-bold truncate">실제 마이크 입력</span>
+              <span id="micStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 shrink-0">확인 전</span>
+            </div>
+            <button id="micEnableToggle" class="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 transition shrink-0" title="마이크 기능 켜기/끄기">
+              <span id="micEnableDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              <span id="micEnableLabel">켜짐</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="micDeviceSelect" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-medium text-stone-700">
+              <option value="">기본 마이크 장치 (자동 선택)</option>
+            </select>
+            <button id="micTestBtn" class="text-[11px] font-bold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 transition shrink-0">권한 허용 · 테스트</button>
+          </div>
+
+          <div id="micLevelWrap" class="hidden space-y-1">
+            <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+              <div id="micLevelBar" class="h-full bg-emerald-500 rounded-full transition-all duration-75" style="width:0%"></div>
+            </div>
+            <p id="micLevelLabel" class="text-[11px] text-emerald-700 font-medium">마이크에 대고 “아—” 말해보세요</p>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="playTargetBtn" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="volume-2" class="w-4 h-4"></i> 목표 듣기
+            </button>
+            <button id="playMyVoiceBtn" class="flex-1 py-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40" disabled>
+              <i data-lucide="headphones" class="w-4 h-4"></i> 내 목소리
+            </button>
+          </div>
+
+          <button id="recordBtn" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+            <span>녹음 시작 (10초 무음 시 자동 중단)</span>
+          </button>
+
+          <div id="liveRecStatus" class="hidden flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 font-semibold">
+            <span class="flex items-center gap-1.5">
+              <span class="inline-flex items-center gap-0.5 h-3.5">
+                <span class="w-0.5 h-3 bg-red-600 rounded wave-bar"></span>
+                <span class="w-0.5 h-3 bg-red-600 rounded wave-bar" style="animation-delay:0.15s"></span>
+                <span class="w-0.5 h-3 bg-red-600 rounded wave-bar" style="animation-delay:0.3s"></span>
+              </span>
+              녹음 중 · 다 말한 뒤 버튼 재클릭
+            </span>
+            <span id="liveHzOrSilence" class="tabular-nums">수음 중</span>
+          </div>
+
+          <div id="speechAlert" class="hidden rounded-2xl p-3 border border-red-200 bg-red-50 text-xs text-red-800 leading-relaxed"></div>
+
+          <div class="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-stone-500">미리보기에서 마이크가 막혔나요?</span>
+            <label for="audioFileInput" class="cursor-pointer text-[11px] font-bold px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 transition shrink-0">
+              녹음 파일 올려 채점
+            </label>
+            <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+          </div>
+        </div>
+
+        <!-- 3. Engine Test Controls (works even without mic!) -->
+        <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-600"></i>
+              엔진 로직 직접 테스트
+            </h2>
+            <span class="text-[11px] text-stone-400">마이크 없이 검증 가능</span>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="userTextInput" class="text-[11px] font-bold text-stone-600">사용자 발화 텍스트 (STT 입력 시뮬레이션)</label>
+            <input id="userTextInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white" placeholder="문장을 입력하거나 아래 프리셋을 눌러보세요" />
+            <div id="textPresetRow" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="pitchProfileSelect" class="text-[11px] font-bold text-stone-600">억양(F0) 입력 패턴</label>
+            <select id="pitchProfileSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="male_good">남성 저음역(110~135Hz) · 정확한 억양 패턴</option>
+              <option value="flat_standard">평탄한 톤 (강세/억양 변화 적음)</option>
+              <option value="rising_end">끝음 상승 · 억양 편차 큰 패턴</option>
+              <option value="exact_target">목표 화자와 거의 동일한 억양</option>
+              <option value="real_mic" disabled>실제 마이크 녹음값 (녹음 후 선택 가능)</option>
+            </select>
+          </div>
+
+          <button id="runEvalBtn" class="w-full py-3 rounded-2xl font-bold text-sm text-white transition flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span>하이브리드 채점 실행</span>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- Right Column: Live Results, Pitch Chart, Coaching & JSON -->
+      <section class="lg:col-span-7 space-y-4">
+
+        <!-- Target vs Compare Header -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="targetModeLabel" class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">목표 표준어</span>
+            <span id="passBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-500">채점 대기</span>
+          </div>
+          <div id="tokenChipRow" class="flex flex-wrap gap-1.5"></div>
+          <div id="compareTextBox" class="text-xs text-stone-600 bg-stone-50 rounded-xl px-3 py-2 leading-relaxed"></div>
+        </div>
+
+        <!-- Score KPI Row -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-sm">
+            <div class="text-[11px] font-semibold text-stone-500">최종 점수</div>
+            <div id="finalScoreVal" class="text-2xl font-extrabold mt-0.5 tabular-nums text-slate-900">-</div>
+            <div class="text-[10px] text-stone-400 mt-0.5">합격 기준 85점</div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-sm">
+            <div class="text-[11px] font-semibold text-stone-500">어절 규칙 (40%)</div>
+            <div id="lexicalScoreVal" class="text-2xl font-extrabold mt-0.5 tabular-nums text-slate-900">-</div>
+            <div class="text-[10px] text-stone-400 mt-0.5">표준↔방언 대응</div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-sm">
+            <div class="text-[11px] font-semibold text-stone-500">DTW 억양 (60%)</div>
+            <div id="pitchScoreVal" class="text-2xl font-extrabold mt-0.5 tabular-nums text-slate-900">-</div>
+            <div id="dtwErrVal" class="text-[10px] text-stone-400 mt-0.5">반음 편차 -</div>
+          </div>
+        </div>
+
+        <!-- Semitone Normalized Pitch Chart -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">반음(Semitone) 정규화 억양 곡선</h2>
+              <p class="text-[11px] text-stone-500">화자 평균 대비 상대 높낮이(± 반음)로 남녀 음역대 차이를 보정합니다.</p>
+            </div>
+            <span id="curveSourceBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 shrink-0">가이드라인</span>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="pitchCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Feedback List -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-sm space-y-2.5">
+          <h2 class="text-sm font-bold flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-slate-700"></i>
+            어절 · 억양 코칭 피드백
+          </h2>
+          <div id="feedbackList" class="space-y-2 text-xs text-stone-500">
+            채점을 실행하면 어절·억양별 교정 피드백이 여기에 표시됩니다.
+          </div>
+        </div>
+
+        <!-- Live JSON Output Inspector -->
+        <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-2">
+          <button id="toggleJsonBtn" class="w-full flex items-center justify-between text-xs font-bold text-stone-700">
+            <span class="flex items-center gap-1.5"><i data-lucide="code-2" class="w-4 h-4"></i> 채점 결과 JSON 구조 보기</span>
+            <i data-lucide="chevron-down" id="jsonChevron" class="w-4 h-4 transition-transform"></i>
+          </button>
+          <pre id="jsonOutput" class="hidden text-[11px] leading-relaxed bg-slate-900 text-emerald-300 rounded-2xl p-3.5 overflow-x-auto max-h-60"></pre>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <!-- Mic Permission Guide Modal -->
+  <div id="micPermModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
+            <i data-lucide="mic-off" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-extrabold">마이크 권한 허용 방법</h3>
+        </div>
+        <button id="closeMicPermModal" class="p-1.5 rounded-full hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-stone-600 leading-relaxed">
+        실제 목소리로 테스트하려면 브라우저에서 마이크 권한을 <span class="font-bold text-slate-900">허용</span>해야 합니다. 아래 순서대로 설정한 뒤 다시 시도해 주세요.
+      </p>
+
+      <div class="space-y-2 text-xs">
+        <div class="p-3 rounded-2xl bg-stone-50 border border-stone-200/80">
+          <div class="font-bold text-slate-900 mb-0.5">Chrome · Edge (PC)</div>
+          <p class="text-stone-600 leading-relaxed">주소창 왼쪽 <span class="font-semibold">자물쇠/사이트 정보 아이콘</span> → <span class="font-semibold">마이크 → 허용</span> → 페이지 새로고침</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-stone-50 border border-stone-200/80">
+          <div class="font-bold text-slate-900 mb-0.5">Safari (iPhone · Mac)</div>
+          <p class="text-stone-600 leading-relaxed">주소창 왼쪽 <span class="font-semibold">가/메뉴 아이콘 → 웹사이트 설정</span> → <span class="font-semibold">마이크 → 허용</span></p>
+        </div>
+        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+          <div class="font-bold mb-0.5">미리보기 창에서 계속 차단될 때</div>
+          <p class="leading-relaxed">채팅 내 미리보기 창은 보안상 마이크 팝업이 차단될 수 있습니다. 이 <b>.html 파일을 내려받아 Chrome·Safari에서 직접 열면</b> 권한 허용 팝업이 바로 뜹니다.</p>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button id="retryMicPermBtn" class="flex-1 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+          마이크 권한 다시 요청
+        </button>
+        <button id="closeMicPermModal2" class="px-4 py-3 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // AI 허브 방언 발화 데이터 포맷 기반 샘플
+    const AIHUB_DATA = [
+      {
+        id: 'STD-001',
+        situation: '면접 · 비즈니스',
+        region: '경상도(부산)',
+        title: '면접 마무리 · 단정한 끝음',
+        standard_form: '맡은 일은 끝까지 책임지겠습니다.',
+        dialect_form: '맡은 일은 끝까지 책임지겠습니더.',
+        start: 5.10,
+        end: 8.00,
+        eojeolList: [
+          { id: 1, eojeol: '맡은', standard: '맡은', isDialect: false },
+          { id: 2, eojeol: '일은', standard: '일은', isDialect: false },
+          { id: 3, eojeol: '끝까지', standard: '끝까지', isDialect: false },
+          { id: 4, eojeol: '책임지겠습니더.', standard: '책임지겠습니다.', isDialect: true },
+        ],
+        refF0Standard: [196, 192, 195, 190, 200, 188, 184, 174, 158, 146],
+        refF0Dialect:  [210, 196, 224, 202, 228, 194, 188, 186, 178, 172],
+        presetsStandard: [
+          { label: '비표준 어미 예시', text: '맡은 일은 끝까지 책임지겠습니더.' },
+          { label: '표준어 정답 예시', text: '맡은 일은 끝까지 책임지겠습니다.' },
+        ],
+        presetsDialect: [
+          { label: '표준어 어미 사용', text: '맡은 일은 끝까지 책임지겠습니다.' },
+          { label: '정답 부산 사투리', text: '맡은 일은 끝까지 책임지겠습니더.' },
+        ],
+      },
+      {
+        id: 'STD-002',
+        situation: '일상 대화',
+        region: '경상도(부산)',
+        title: '일상 인사 · 자연스러운 억양',
+        standard_form: '야, 밥은 먹었니? 뭐 해, 빨리 와.',
+        dialect_form: '야, 밥은 묵었나? 뭐하노, 얼른 온나.',
+        start: 1.20,
+        end: 4.45,
+        eojeolList: [
+          { id: 1, eojeol: '야,', standard: '야,', isDialect: false },
+          { id: 2, eojeol: '밥은', standard: '밥은', isDialect: false },
+          { id: 3, eojeol: '묵었나?', standard: '먹었니?', isDialect: true },
+          { id: 4, eojeol: '뭐하노,', standard: '뭐 해,', isDialect: true },
+          { id: 5, eojeol: '얼른', standard: '빨리', isDialect: false },
+          { id: 6, eojeol: '온나.', standard: '와.', isDialect: true },
+        ],
+        refF0Standard: [205, 198, 194, 196, 202, 218, 196, 208, 190, 178],
+        refF0Dialect:  [236, 202, 226, 208, 174, 218, 194, 172, 212, 164],
+        presetsStandard: [
+          { label: '지역 표현 혼용 예시', text: '야, 밥은 묵었나? 뭐 해, 빨리 와.' },
+          { label: '표준어 정답 예시', text: '야, 밥은 먹었니? 뭐 해, 빨리 와.' },
+        ],
+        presetsDialect: [
+          { label: '표준어 혼용', text: '야, 밥은 먹었니? 뭐하노, 얼른 온나.' },
+          { label: '정답 부산 사투리', text: '야, 밥은 묵었나? 뭐하노, 얼른 온나.' },
+        ],
+      },
+      {
+        id: 'STD-003',
+        situation: '식당 · 감탄',
+        region: '전라도(광주)',
+        title: '식당 감탄 · 부드러운 종결어미',
+        standard_form: '와, 여기 밥이 정말 맛있어요.',
+        dialect_form: '아따, 여그 밥이 겁나 맛있당께요.',
+        start: 2.00,
+        end: 5.10,
+        eojeolList: [
+          { id: 1, eojeol: '아따,', standard: '와,', isDialect: true },
+          { id: 2, eojeol: '여그', standard: '여기', isDialect: true },
+          { id: 3, eojeol: '밥이', standard: '밥이', isDialect: false },
+          { id: 4, eojeol: '겁나', standard: '정말', isDialect: true },
+          { id: 5, eojeol: '맛있당께요.', standard: '맛있어요.', isDialect: true },
+        ],
+        refF0Standard: [212, 198, 194, 192, 196, 190, 202, 194, 182, 168],
+        refF0Dialect:  [222, 194, 198, 194, 196, 224, 200, 192, 186, 180],
+        presetsStandard: [
+          { label: '구어 강조 혼용 예시', text: '와, 여기 밥이 겁나 맛있어요.' },
+          { label: '표준어 정답 예시', text: '와, 여기 밥이 정말 맛있어요.' },
+        ],
+        presetsDialect: [
+          { label: '표준어 혼용', text: '아따, 여그 밥이 정말 맛있어요.' },
+          { label: '정답 전라 사투리', text: '아따, 여그 밥이 겁나 맛있당께요.' },
+        ],
+      },
+    ];
+
+    const state = {
+      mode: 'standard', // 'standard' | 'dialect'
+      sampleIdx: 0,
+      lastEval: null,
+      micPermission: 'unknown',
+      micEnabled: true,
+      selectedDeviceId: '',
+      isTestingMic: false,
+      isRecording: false,
+      lastAudioUrl: null,
+      realF0Curve: null,
+      realTranscript: '',
+      speechError: '',
+      jsonOpen: false,
+    };
+
+    let chartInstance = null;
+    let toastTimer = null;
+    let silenceInterval = null;
+    let safetyTimer = null;
+    let lastVoiceAt = 0;
+    let micTestStream = null;
+    let micTestCtx = null;
+    let micTestRaf = null;
+    let recStream = null;
+    let recCtx = null;
+    let recAnalyser = null;
+    let recRaf = null;
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recPitches = [];
+    let recognition = null;
+    let liveTranscript = '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function getCurrentEntry() {
+      const raw = AIHUB_DATA[state.sampleIdx];
+      const isStd = state.mode === 'standard';
+      return {
+        id: raw.id,
+        situation: raw.situation,
+        region: raw.region,
+        title: raw.title,
+        mode: state.mode,
+        targetText: isStd ? raw.standard_form : raw.dialect_form,
+        compareText: isStd ? raw.dialect_form : raw.standard_form,
+        audioStart: raw.start,
+        audioEnd: raw.end,
+        targetF0: isStd ? raw.refF0Standard : raw.refF0Dialect,
+        tokens: raw.eojeolList.map((item, idx) => ({
+          index: idx,
+          word: isStd ? item.standard : item.eojeol,
+          counterpart: isStd ? item.eojeol : item.standard,
+          isDialectPair: Boolean(item.isDialect),
+        })),
+        presets: isStd ? raw.presetsStandard : raw.presetsDialect,
+      };
+    }
+
+    // --- Core Python-equivalent Scoring Engine (DTW + Semitone + Lexical Rules) ---
+    function hzToSemitoneNormalized(f0Curve) {
+      const valid = f0Curve.filter((v) => v > 0);
+      if (valid.length === 0) return [];
+      const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
+      return valid.map((hz) => 12.0 * Math.log2(Math.max(hz, 1e-6) / mean));
+    }
+
+    function dtwDistance(seqA, seqB) {
+      const n = seqA.length;
+      const m = seqB.length;
+      if (n === 0 || m === 0) return { dist: Infinity, path: [] };
+      const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity));
+      dp[0][0] = 0;
+      for (let i = 1; i <= n; i++) {
+        for (let j = 1; j <= m; j++) {
+          const cost = Math.abs(seqA[i - 1] - seqB[j - 1]);
+          dp[i][j] = cost + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        }
+      }
+      let i = n, j = m;
+      const path = [];
+      while (i > 0 && j > 0) {
+        path.push([i - 1, j - 1]);
+        const c1 = dp[i - 1][j - 1];
+        const c2 = dp[i - 1][j];
+        const c3 = dp[i][j - 1];
+        if (c1 <= c2 && c1 <= c3) { i--; j--; }
+        else if (c2 <= c3) { i--; }
+        else { j--; }
+      }
+      path.reverse();
+      return { dist: dp[n][m] / Math.max(path.length, 1), path };
+    }
+
+    function scoreLexicalRules(entry, userText) {
+      const issues = [];
+      const pairs = entry.tokens.filter((t) => t.isDialectPair);
+      if (pairs.length === 0) return { score: 100.0, issues };
+      const cleanedUser = userText.replace(/[?.,!]/g, '');
+      let matched = 0;
+      for (const tok of pairs) {
+        const targetClean = tok.word.replace(/[?.,!]/g, '');
+        const counterClean = tok.counterpart.replace(/[?.,!]/g, '');
+        if (cleanedUser.includes(targetClean)) {
+          matched += 1;
+        } else if (cleanedUser.includes(counterClean)) {
+          issues.push({
+            eojeol: tok.word,
+            type: 'lexical',
+            message: entry.mode === 'standard'
+              ? `‘${tok.counterpart}’ 대신 표준 표현 ‘${tok.word}’로 말해 보세요.`
+              : `표준어 ‘${tok.counterpart}’ 대신 지역 표현 ‘${tok.word}’을 살려 보세요.`,
+          });
+        } else {
+          issues.push({
+            eojeol: tok.word,
+            type: 'lexical',
+            message: `목표 어절 ‘${tok.word}’ 발음이 명확하게 인식되지 않았습니다.`,
+          });
+        }
+      }
+      return { score: Math.round(((matched / pairs.length) * 100) * 10) / 10, issues };
+    }
+
+    function getPresetF0Curve(profile, targetF0) {
+      if (profile === 'real_mic' && state.realF0Curve) return state.realF0Curve;
+      if (profile === 'exact_target') return [...targetF0];
+      if (profile === 'male_good') return targetF0.map((hz, i) => Math.round(hz * 0.62 + (i === 4 ? 10 : 0)));
+      if (profile === 'flat_standard') {
+        const avg = targetF0.reduce((a, b) => a + b, 0) / targetF0.length;
+        return targetF0.map((_, i) => Math.round(avg + (i === 4 ? 8 : (i >= 8 ? -6 : (i % 2 === 0 ? 2 : -2)))));
+      }
+      if (profile === 'rising_end') {
+        return targetF0.map((hz, i) => Math.round(i >= 6 ? hz + (i - 5) * 11 : hz));
+      }
+      return [...targetF0];
+    }
+
+    function evaluateSpeaking(entry, userText, userF0, sourceLabel) {
+      const lex = scoreLexicalRules(entry, userText);
+      const userSt = hzToSemitoneNormalized(userF0);
+      const targetSt = hzToSemitoneNormalized(entry.targetF0);
+      const { dist, path } = dtwDistance(userSt, targetSt);
+      const pitchScore = Math.round(Math.max(40, Math.min(100, 100 - dist * 13.5)) * 10) / 10;
+
+      const pitchIssues = [];
+      const weakTokenIndices = [];
+      const numTokens = entry.tokens.length;
+      const targetLen = targetSt.length;
+      if (path.length && numTokens > 0 && targetLen > 0) {
+        entry.tokens.forEach((tok, tIdx) => {
+          const s = Math.floor((tIdx * targetLen) / numTokens);
+          const e = Math.max(s + 1, Math.floor(((tIdx + 1) * targetLen) / numTokens));
+          const diffs = path.filter(([, j]) => j >= s && j < e).map(([i, j]) => userSt[i] - targetSt[j]);
+          if (diffs.length === 0) return;
+          const avgDiff = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+          if (Math.abs(avgDiff) >= 1.3) {
+            weakTokenIndices.push(tIdx);
+            const dir = avgDiff > 0 ? '높습니다' : '낮습니다';
+            const act = avgDiff > 0 ? '조금 낮춰' : '살짝 올려';
+            pitchIssues.push({
+              eojeol: tok.word,
+              type: 'pitch',
+              diffSemitones: Math.round(avgDiff * 100) / 100,
+              message: `‘${tok.word}’ 억양이 목표보다 ${Math.abs(avgDiff).toFixed(1)}반음 ${dir}. 톤을 ${act} 보세요.`,
+            });
+          }
+        });
+      }
+
+      const finalScore = Math.round((lex.score * 0.4 + pitchScore * 0.6) * 10) / 10;
+      return {
+        utteranceId: entry.id,
+        mode: entry.mode,
+        targetText: entry.targetText,
+        userText,
+        sourceLabel,
+        scores: { final: finalScore, lexical: lex.score, pitchDTW: pitchScore },
+        dtwMeanSemitoneError: Math.round(dist * 100) / 100,
+        passed: finalScore >= 85.0,
+        weakTokenIndices: [...new Set(weakTokenIndices)],
+        feedback: [...lex.issues, ...pitchIssues],
+        targetSt: targetSt.map((v) => Math.round(v * 100) / 100),
+        userSt: userSt.map((v) => Math.round(v * 100) / 100),
+        replayClipRange: { start: entry.audioStart, end: entry.audioEnd },
+      };
+    }
+
+    // --- Web Audio Pitch Extraction & 10s Silence Timeout ---
+    function detectPitchAutocorrelate(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
+      let r1 = 0, r2 = buf.length - 1, thres = 0.2;
+      for (let i = 0; i < buf.length / 2; i++) {
+        if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      }
+      for (let i = 1; i < buf.length / 2; i++) {
+        if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+      }
+      const trimmed = buf.slice(r1, r2);
+      const size = trimmed.length;
+      if (size < 64) return -1;
+      const c = new Array(size).fill(0);
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size - i; j++) c[i] += trimmed[j] * trimmed[j + i];
+      }
+      let d = 0;
+      while (d < size - 1 && c[d] > c[d + 1]) d++;
+      let maxVal = -1, maxPos = -1;
+      for (let i = d; i < size; i++) {
+        if (c[i] > maxVal) { maxVal = c[i]; maxPos = i; }
+      }
+      if (maxPos <= 0 || c[0] <= 0 || (c[maxPos] / c[0]) < 0.35) return -1;
+      const freq = sampleRate / maxPos;
+      if (freq < 75 || freq > 360) return -1;
+      return freq;
+    }
+
+    function resampleTo10Hz(pitches) {
+      const valid = pitches.filter((v) => v >= 75 && v <= 360);
+      if (valid.length < 6) return null;
+      const out = [];
+      for (let i = 0; i < 10; i++) {
+        const s = Math.floor((i * valid.length) / 10);
+        const e = Math.max(s + 1, Math.floor(((i + 1) * valid.length) / 10));
+        const slice = valid.slice(s, e);
+        out.push(slice.reduce((a, b) => a + b, 0) / slice.length);
+      }
+      return out;
+    }
+
+    function describeMicError(err) {
+      const name = (err && err.name) ? err.name : 'UnknownError';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        return `마이크 권한이 차단되었습니다 (${name}). 채팅 미리보기 창에서는 브라우저 보안 정책상 실시간 마이크 팝업이 막힐 수 있습니다. 이 .html 파일을 내려받아 Chrome·Safari에서 직접 열거나, 아래 ‘녹음 파일 올려 채점’을 이용해 주세요.`;
+      }
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return `연결된 마이크 장치를 찾을 수 없습니다 (${name}). 이어폰·마이크 연결을 확인해 주세요.`;
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return `다른 앱(화상회의·녹음기 등)이 마이크를 사용 중이라 열 수 없습니다 (${name}). 다른 앱을 닫고 다시 시도해 주세요.`;
+      }
+      if (name === 'SecurityError') {
+        return `보안 환경(HTTPS 또는 로컬 파일)이 아니어서 마이크를 열 수 없습니다 (${name}).`;
+      }
+      return `마이크를 시작하지 못했습니다 (${name}). 권한 설정이나 파일 업로드를 이용해 주세요.`;
+    }
+
+    async function refreshMicDevices() {
+      const sel = document.getElementById('micDeviceSelect');
+      if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter((d) => d.kind === 'audioinput');
+        if (inputs.length === 0) return;
+        sel.innerHTML = `<option value="">기본 마이크 장치 (자동 선택)</option>` + inputs.map((d, i) => {
+          const label = d.label || `마이크 ${i + 1}`;
+          const selected = d.deviceId === state.selectedDeviceId ? 'selected' : '';
+          return `<option value="${d.deviceId}" ${selected}>${label}</option>`;
+        }).join('');
+      } catch (e) {}
+    }
+
+    function getAudioConstraints() {
+      const base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      if (state.selectedDeviceId) {
+        return { audio: { ...base, deviceId: { exact: state.selectedDeviceId } } };
+      }
+      return { audio: base };
+    }
+
+    function updateMicEnableUI() {
+      const btn = document.getElementById('micEnableToggle');
+      const dot = document.getElementById('micEnableDot');
+      const lbl = document.getElementById('micEnableLabel');
+      if (!btn || !dot || !lbl) return;
+      if (state.micEnabled) {
+        btn.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 transition shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        lbl.textContent = '켜짐';
+      } else {
+        btn.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-200 text-stone-600 transition shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-stone-500';
+        lbl.textContent = '꺼짐';
+      }
+    }
+
+    async function handleAudioFileUpload(file) {
+      if (!file) return;
+      setSpeechAlert('');
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        setSpeechAlert('이 브라우저에서는 오디오 파일 분석을 지원하지 않습니다.');
+        return;
+      }
+      try {
+        showToast('녹음 파일 억양 분석 중…');
+        const arrayBuf = await file.arrayBuffer();
+        const tmpCtx = new Ctx();
+        const audioBuf = await tmpCtx.decodeAudioData(arrayBuf);
+        const channel = audioBuf.getChannelData(0);
+        const sr = audioBuf.sampleRate;
+        const winSize = 2048;
+        const hopSize = 1024;
+        const pitches = [];
+        for (let offset = 0; offset + winSize < channel.length; offset += hopSize) {
+          const slice = channel.subarray(offset, offset + winSize);
+          const hz = detectPitchAutocorrelate(slice, sr);
+          if (hz > 0) pitches.push(hz);
+        }
+        try { tmpCtx.close(); } catch (e) {}
+
+        const norm = resampleTo10Hz(pitches);
+        if (!norm) {
+          setSpeechAlert('올린 파일에서 충분한 목소리 억양이 감지되지 않았습니다. 소리가 또렷한 파일로 다시 시도해 주세요.');
+          return;
+        }
+        if (state.lastAudioUrl) { try { URL.revokeObjectURL(state.lastAudioUrl); } catch (e) {} }
+        state.lastAudioUrl = URL.createObjectURL(file);
+        document.getElementById('playMyVoiceBtn').disabled = false;
+
+        state.realF0Curve = norm;
+        const realOpt = document.querySelector('#pitchProfileSelect option[value="real_mic"]');
+        realOpt.disabled = false;
+        realOpt.textContent = '실제 음성(녹음/업로드 파일)';
+        document.getElementById('pitchProfileSelect').value = 'real_mic';
+
+        const entry = getCurrentEntry();
+        const evalText = document.getElementById('userTextInput').value.trim() || entry.targetText;
+        state.lastEval = evaluateSpeaking(entry, evalText, norm, '업로드 음성');
+        renderResults();
+        showToast(`파일 억양 채점 완료 (${state.lastEval.scores.final}점)`);
+      } catch (err) {
+        setSpeechAlert('오디오 파일을 해독하지 못했습니다. .wav, .mp3, .m4a, .webm 형식을 사용해 주세요.');
+      }
+    }
+
+    async function checkMicPermission() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.micPermission = 'unsupported';
+        updateMicBadge();
+        return;
+      }
+      if (navigator.permissions && navigator.permissions.query) {
+        try {
+          const status = await navigator.permissions.query({ name: 'microphone' });
+          state.micPermission = status.state;
+          status.onchange = () => {
+            state.micPermission = status.state;
+            updateMicBadge();
+          };
+        } catch (e) {
+          state.micPermission = 'prompt';
+        }
+      } else {
+        state.micPermission = 'prompt';
+      }
+      updateMicBadge();
+    }
+
+    function updateMicBadge() {
+      const el = document.getElementById('micStatusBadge');
+      const map = {
+        granted: ['승인됨', 'bg-emerald-100 text-emerald-700'],
+        prompt: ['권한 필요', 'bg-amber-100 text-amber-700'],
+        denied: ['차단됨', 'bg-red-100 text-red-700'],
+        unsupported: ['지원 불가', 'bg-stone-200 text-stone-600'],
+        unknown: ['확인 전', 'bg-stone-100 text-stone-600'],
+      };
+      const [label, cls] = map[state.micPermission] || map.unknown;
+      el.textContent = label;
+      el.className = `text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${cls}`;
+      const testBtn = document.getElementById('micTestBtn');
+      testBtn.textContent = state.isTestingMic ? '테스트 종료' : (state.micPermission === 'granted' ? '볼륨 테스트' : '권한 허용 · 테스트');
+    }
+
+    function stopMicTest() {
+      state.isTestingMic = false;
+      document.getElementById('micLevelWrap').classList.add('hidden');
+      if (micTestRaf) { cancelAnimationFrame(micTestRaf); micTestRaf = null; }
+      if (micTestStream) { micTestStream.getTracks().forEach((t) => t.stop()); micTestStream = null; }
+      if (micTestCtx) { try { micTestCtx.close(); } catch (e) {} micTestCtx = null; }
+      updateMicBadge();
+    }
+
+    async function toggleMicTest() {
+      if (state.isTestingMic) { stopMicTest(); return; }
+      if (!state.micEnabled) {
+        setSpeechAlert('마이크 기능이 ‘꺼짐’ 상태입니다. 오른쪽 상단의 ‘꺼짐’ 버튼을 눌러 먼저 켜 주세요.');
+        return;
+      }
+      if (state.isRecording) { showToast('녹음을 먼저 마쳐 주세요.'); return; }
+      setSpeechAlert('');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.micPermission = 'unsupported';
+        updateMicBadge();
+        setSpeechAlert('이 미리보기 환경에서는 마이크 권한 팝업이 제한됩니다. .html 파일을 브라우저에서 직접 열면 바로 허용할 수 있어요.', true);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+        await refreshMicDevices();
+        state.micPermission = 'granted';
+        state.isTestingMic = true;
+        micTestStream = stream;
+        document.getElementById('micLevelWrap').classList.remove('hidden');
+        updateMicBadge();
+
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          micTestCtx = new Ctx();
+          const src = micTestCtx.createMediaStreamSource(stream);
+          const analyser = micTestCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          src.connect(analyser);
+          const buf = new Float32Array(analyser.fftSize);
+          const loop = () => {
+            if (!state.isTestingMic) return;
+            analyser.getFloatTimeDomainData(buf);
+            let rms = 0;
+            for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+            const lvl = Math.min(100, Math.round(Math.sqrt(rms / buf.length) * 420));
+            document.getElementById('micLevelBar').style.width = `${lvl}%`;
+            document.getElementById('micLevelLabel').textContent = lvl > 12 ? '음성 입력 정상 감지 중!' : '마이크에 대고 “아—” 말해보세요';
+            micTestRaf = requestAnimationFrame(loop);
+          };
+          micTestRaf = requestAnimationFrame(loop);
+        }
+        showToast('마이크 권한이 승인되었습니다.');
+      } catch (e) {
+        state.micPermission = (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) ? 'prompt' : 'denied';
+        updateMicBadge();
+        setSpeechAlert(describeMicError(e), true);
+      }
+    }
+
+    function openMicPermModal() {
+      document.getElementById('micPermModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function setSpeechAlert(msg, showPermGuide = false) {
+      const box = document.getElementById('speechAlert');
+      if (!msg) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = `
+        <div class="space-y-2">
+          <p>${msg}</p>
+          ${showPermGuide ? `
+            <div class="flex flex-wrap gap-1.5">
+              <button id="openPermGuideBtn" class="px-3 py-1.5 rounded-xl bg-white border border-red-200 text-red-700 font-bold text-[11px] hover:bg-red-100 transition">권한 허용 방법 보기</button>
+              <button id="inlineRetryMicBtn" class="px-3 py-1.5 rounded-xl bg-red-600 text-white font-bold text-[11px] hover:bg-red-700 transition">권한 다시 요청</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      box.classList.remove('hidden');
+      const gBtn = document.getElementById('openPermGuideBtn');
+      if (gBtn) gBtn.addEventListener('click', openMicPermModal);
+      const rBtn = document.getElementById('inlineRetryMicBtn');
+      if (rBtn) rBtn.addEventListener('click', () => { toggleMicTest(); });
+    }
+
+    function cleanupRecording() {
+      clearInterval(silenceInterval);
+      clearTimeout(safetyTimer);
+      silenceInterval = null;
+      safetyTimer = null;
+      if (recRaf) { cancelAnimationFrame(recRaf); recRaf = null; }
+      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') { try { mediaRecorder.stop(); } catch (e) {} }
+      if (recStream) { recStream.getTracks().forEach((t) => t.stop()); recStream = null; }
+      if (recCtx) { try { recCtx.close(); } catch (e) {} recCtx = null; }
+      recAnalyser = null;
+      state.isRecording = false;
+      document.getElementById('liveRecStatus').classList.add('hidden');
+      const btn = document.getElementById('recordBtn');
+      btn.className = 'w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition';
+      btn.innerHTML = `<i data-lucide="mic" class="w-4 h-4"></i><span>녹음 시작 (10초 무음 시 자동 중단)</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function toggleRecord() {
+      if (state.isRecording) {
+        stopRecord('manual');
+        return;
+      }
+      if (!state.micEnabled) {
+        setSpeechAlert('마이크 기능이 ‘꺼짐’ 상태입니다. 오른쪽 상단 ‘꺼짐’ 버튼을 눌러 마이크를 먼저 켜 주세요.');
+        return;
+      }
+      stopMicTest();
+      setSpeechAlert('');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.micPermission = 'unsupported';
+        updateMicBadge();
+        setSpeechAlert('이 환경에서는 마이크를 사용할 수 없습니다. 아래 버튼을 눌러 안내를 확인하거나 ‘엔진 로직 직접 테스트’를 이용해 주세요.', true);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+        await refreshMicDevices();
+        state.micPermission = 'granted';
+        updateMicBadge();
+        recStream = stream;
+        recPitches = [];
+        recChunks = [];
+        liveTranscript = '';
+        lastVoiceAt = Date.now();
+        state.isRecording = true;
+
+        const btn = document.getElementById('recordBtn');
+        btn.className = 'w-full py-3 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition';
+        btn.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i><span>녹음 완료 및 채점하기</span>`;
+        document.getElementById('liveRecStatus').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+
+        if (typeof MediaRecorder !== 'undefined') {
+          try {
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+            mediaRecorder.onstop = () => {
+              if (recChunks.length > 0 && state.realF0Curve) {
+                if (state.lastAudioUrl) { try { URL.revokeObjectURL(state.lastAudioUrl); } catch (e) {} }
+                state.lastAudioUrl = URL.createObjectURL(new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' }));
+                document.getElementById('playMyVoiceBtn').disabled = false;
+              }
+            };
+            mediaRecorder.start();
+          } catch (e) { mediaRecorder = null; }
+        }
+
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          recCtx = new Ctx();
+          const src = recCtx.createMediaStreamSource(stream);
+          recAnalyser = recCtx.createAnalyser();
+          recAnalyser.fftSize = 2048;
+          src.connect(recAnalyser);
+          const buf = new Float32Array(recAnalyser.fftSize);
+          const sampleLoop = () => {
+            if (!state.isRecording || !recAnalyser) return;
+            recAnalyser.getFloatTimeDomainData(buf);
+            const hz = detectPitchAutocorrelate(buf, recCtx.sampleRate);
+            if (hz > 0) {
+              lastVoiceAt = Date.now();
+              recPitches.push(hz);
+              document.getElementById('liveHzOrSilence').textContent = `${Math.round(hz)} Hz`;
+            }
+            recRaf = requestAnimationFrame(sampleLoop);
+          };
+          recRaf = requestAnimationFrame(sampleLoop);
+        }
+
+        const RecCls = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (RecCls) {
+          try {
+            recognition = new RecCls();
+            recognition.lang = 'ko-KR';
+            recognition.interimResults = true;
+            recognition.continuous = true;
+            recognition.onresult = (ev) => {
+              let t = '';
+              for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+              liveTranscript = t.trim();
+            };
+            recognition.start();
+          } catch (e) { recognition = null; }
+        }
+
+        silenceInterval = setInterval(() => {
+          if (!state.isRecording) return;
+          const silentSec = Math.floor((Date.now() - lastVoiceAt) / 1000);
+          if (silentSec >= 1) {
+            document.getElementById('liveHzOrSilence').textContent = `무음 ${silentSec}/10초`;
+          }
+          if (Date.now() - lastVoiceAt >= 10000) {
+            stopRecord('silence_timeout');
+          }
+        }, 250);
+
+        safetyTimer = setTimeout(() => {
+          if (state.isRecording) stopRecord('manual');
+        }, 30000);
+      } catch (e) {
+        state.micPermission = (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) ? 'prompt' : 'denied';
+        updateMicBadge();
+        cleanupRecording();
+        setSpeechAlert(describeMicError(e), true);
+      }
+    }
+
+    function stopRecord(reason) {
+      if (!state.isRecording) return;
+      const pitchesCopy = [...recPitches];
+      const textCopy = liveTranscript;
+      cleanupRecording();
+
+      if (reason === 'silence_timeout') {
+        state.realF0Curve = null;
+        setSpeechAlert('10초 이상 말하지 않아 말하기가 중단되었습니다. 준비되면 녹음 시작을 다시 눌러 주세요.');
+        showToast('10초 이상 말하지 않아 말하기가 중단되었습니다.');
+        return;
+      }
+
+      const norm = resampleTo10Hz(pitchesCopy);
+      if (!norm) {
+        state.realF0Curve = null;
+        setSpeechAlert('음성이 충분히 감지되지 않아 점수를 계산하지 않았습니다. 마이크 가까이에서 문장을 또렷하게 말해보세요.');
+        showToast('음성이 감지되지 않았습니다.');
+        return;
+      }
+
+      state.realF0Curve = norm;
+      state.realTranscript = textCopy;
+      const realOpt = document.querySelector('#pitchProfileSelect option[value="real_mic"]');
+      realOpt.disabled = false;
+      document.getElementById('pitchProfileSelect').value = 'real_mic';
+
+      const entry = getCurrentEntry();
+      const inputEl = document.getElementById('userTextInput');
+      if (textCopy) inputEl.value = textCopy;
+      const evalText = inputEl.value.trim() || entry.targetText;
+      state.lastEval = evaluateSpeaking(entry, evalText, norm, '실제 마이크');
+      renderResults();
+      showToast(`실제 마이크 채점 완료 (${state.lastEval.scores.final}점)`);
+    }
+
+    // --- Rendering ---
+    function renderChart(entry, evalResult) {
+      const canvas = document.getElementById('pitchCanvas');
+      if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+      const targetSt = hzToSemitoneNormalized(entry.targetF0).map((v) => Math.round(v * 100) / 100);
+      const isStd = state.mode === 'standard';
+      const datasets = [
+        {
+          label: '목표 억양(반음)',
+          data: targetSt,
+          borderColor: '#94A3B8',
+          borderDash: [5, 5],
+          borderWidth: 2.5,
+          pointRadius: 2.5,
+          tension: 0.4,
+          fill: false,
+        },
+      ];
+      if (evalResult) {
+        datasets.push({
+          label: `내 억양 (${evalResult.sourceLabel})`,
+          data: evalResult.userSt,
+          borderColor: evalResult.passed ? (isStd ? '#2563EB' : '#EA580C') : '#EF4444',
+          backgroundColor: evalResult.passed ? 'rgba(37,99,235,0.08)' : 'rgba(239,68,68,0.08)',
+          borderWidth: 3,
+          pointRadius: 3.5,
+          tension: 0.4,
+          fill: true,
+        });
+      }
+      chartInstance = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+          datasets,
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              align: 'end',
+              labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } },
+            },
+          },
+          scales: {
+            x: { display: false },
+            y: {
+              min: -5,
+              max: 5,
+              ticks: { font: { size: 10 }, callback: (v) => `${v > 0 ? '+' : ''}${v}` },
+              grid: { color: 'rgba(148,163,184,0.2)' },
+            },
+          },
+        },
+      });
+    }
+
+    function renderResults() {
+      const entry = getCurrentEntry();
+      const ev = state.lastEval;
+      const isStd = state.mode === 'standard';
+
+      const targetBadge = document.getElementById('targetModeLabel');
+      targetBadge.textContent = isStd ? '목표 표준어 문장' : `목표 ${entry.region} 사투리`;
+      targetBadge.className = `text-xs font-bold px-2.5 py-1 rounded-full ${isStd ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}`;
+
+      const passBadge = document.getElementById('passBadge');
+      if (!ev) {
+        passBadge.textContent = '채점 대기';
+        passBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-500';
+      } else if (ev.passed) {
+        passBadge.textContent = '통과 (85점+)';
+        passBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+      } else {
+        passBadge.textContent = '재연습 권장';
+        passBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700';
+      }
+
+      const weakSet = new Set(ev ? ev.weakTokenIndices : []);
+      const lexErrorWords = new Set(ev ? ev.feedback.filter((f) => f.type === 'lexical').map((f) => f.eojeol) : []);
+      document.getElementById('tokenChipRow').innerHTML = entry.tokens.map((tok, i) => {
+        const hasErr = weakSet.has(i) || lexErrorWords.has(tok.word);
+        let cls = 'bg-stone-100 text-slate-900 border-transparent';
+        if (ev && hasErr) cls = 'bg-red-50 text-red-700 border-red-300';
+        else if (ev && !hasErr) cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return `<span class="px-2.5 py-1.5 rounded-xl border text-base font-bold ${cls}">${tok.word}${tok.isDialectPair ? `<sup class="text-[9px] ml-0.5 opacity-60">*</sup>` : ''}</span>`;
+      }).join('');
+
+      document.getElementById('compareTextBox').innerHTML = isStd
+        ? `<span class="font-bold text-stone-700">자주 쓰는 비표준 표현 예시:</span> ${entry.compareText} <span class="text-stone-400">(지역 구분 없이 표준어 중심으로 교정합니다)</span>`
+        : `<span class="font-bold text-stone-700">대응 표준어:</span> ${entry.compareText} <span class="text-stone-400">(* 어절 규칙 비교 대상)</span>`;
+
+      document.getElementById('finalScoreVal').textContent = ev ? `${ev.scores.final}점` : '-';
+      document.getElementById('lexicalScoreVal').textContent = ev ? `${ev.scores.lexical}점` : '-';
+      document.getElementById('pitchScoreVal').textContent = ev ? `${ev.scores.pitchDTW}점` : '-';
+      document.getElementById('dtwErrVal').textContent = ev ? `평균 편차 ${ev.dtwMeanSemitoneError}반음` : '반음 편차 -';
+      document.getElementById('curveSourceBadge').textContent = ev ? ev.sourceLabel : '가이드라인';
+
+      const fbEl = document.getElementById('feedbackList');
+      if (!ev) {
+        fbEl.innerHTML = '채점을 실행하면 어절·억양별 교정 피드백이 여기에 표시됩니다.';
+      } else if (ev.feedback.length === 0) {
+        fbEl.innerHTML = '<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">어절 표현과 억양 곡선 모두 기준을 잘 맞췄습니다!</div>';
+      } else {
+        fbEl.innerHTML = ev.feedback.map((item) => `
+          <div class="p-3 rounded-2xl border flex items-start gap-2.5 ${item.type === 'lexical' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-900'}">
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${item.type === 'lexical' ? 'bg-amber-200/80 text-amber-900' : 'bg-red-200/80 text-red-900'}">${item.type === 'lexical' ? '어절' : '억양'}</span>
+            <p class="leading-relaxed">${item.message}</p>
+          </div>
+        `).join('');
+      }
+
+      const previewObj = ev || (isStd ? { ...entry, region: '비공개(지역 무관)' } : entry);
+      document.getElementById('jsonOutput').textContent = JSON.stringify(previewObj, null, 2);
+      renderChart(entry, ev);
+    }
+
+    function renderSelectors() {
+      const isStd = state.mode === 'standard';
+      document.getElementById('modeStandardBtn').className = `px-3.5 py-2 rounded-xl text-xs font-bold transition ${isStd ? 'bg-blue-600 text-white shadow-sm' : 'text-stone-600 hover:bg-stone-200/70'}`;
+      document.getElementById('modeDialectBtn').className = `px-3.5 py-2 rounded-xl text-xs font-bold transition ${!isStd ? 'bg-orange-600 text-white shadow-sm' : 'text-stone-600 hover:bg-stone-200/70'}`;
+
+      const entry = getCurrentEntry();
+      document.getElementById('headerSubtitle').textContent = isStd
+        ? '출신 지역과 관계없이 자연스러운 표준어 스피킹 학습 · DTW 억양(60%) + 어절(40%)'
+        : '원하는 지역어 표현과 억양을 직접 선택해 익히는 모드 · DTW 억양(60%) + 어절(40%)';
+      document.getElementById('regionBadge').textContent = isStd ? '지역 무관 · 표준어' : entry.region;
+
+      const listEl = document.getElementById('sampleList');
+      listEl.innerHTML = AIHUB_DATA.map((item, idx) => {
+        const active = idx === state.sampleIdx;
+        return `
+          <button data-sample="${idx}" class="w-full text-left p-3 rounded-2xl border transition ${active ? (isStd ? 'border-blue-500 bg-blue-50/70' : 'border-orange-500 bg-orange-50/70') : 'border-stone-200 hover:bg-stone-50'}">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-stone-500">
+              <span>${isStd ? item.situation : item.region}</span>
+              <span>${item.id}</span>
+            </div>
+            <div class="text-xs font-bold mt-1 text-slate-900">${isStd ? item.standard_form : item.dialect_form}</div>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-sample]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.sampleIdx = Number(btn.dataset.sample);
+          state.lastEval = null;
+          state.realF0Curve = null;
+          setSpeechAlert('');
+          const cur = getCurrentEntry();
+          document.getElementById('userTextInput').value = cur.presets[0].text;
+          renderAll();
+        });
+      });
+
+      const presetRow = document.getElementById('textPresetRow');
+      presetRow.innerHTML = entry.presets.map((p) => `
+        <button data-preset="${p.text}" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition">${p.label}</button>
+      `).join('');
+      presetRow.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('userTextInput').value = btn.dataset.preset;
+        });
+      });
+
+      const runBtn = document.getElementById('runEvalBtn');
+      runBtn.className = `w-full py-3 rounded-2xl font-bold text-sm text-white transition flex items-center justify-center gap-2 ${isStd ? 'bg-blue-600 hover:bg-blue-700' : 'bg-orange-600 hover:bg-orange-700'}`;
+    }
+
+    function renderAll() {
+      renderSelectors();
+      renderResults();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.getElementById('modeStandardBtn').addEventListener('click', () => {
+      state.mode = 'standard';
+      state.lastEval = null;
+      document.getElementById('userTextInput').value = getCurrentEntry().presets[0].text;
+      renderAll();
+    });
+    document.getElementById('modeDialectBtn').addEventListener('click', () => {
+      state.mode = 'dialect';
+      state.lastEval = null;
+      document.getElementById('userTextInput').value = getCurrentEntry().presets[0].text;
+      renderAll();
+    });
+    document.getElementById('micEnableToggle').addEventListener('click', () => {
+      state.micEnabled = !state.micEnabled;
+      if (!state.micEnabled) {
+        stopMicTest();
+        if (state.isRecording) cleanupRecording();
+        showToast('마이크 기능을 껐습니다.');
+      } else {
+        setSpeechAlert('');
+        showToast('마이크 기능을 켰습니다.');
+      }
+      updateMicEnableUI();
+    });
+    document.getElementById('micDeviceSelect').addEventListener('change', (e) => {
+      state.selectedDeviceId = e.target.value;
+      showToast('마이크 입력 장치를 변경했습니다.');
+    });
+    document.getElementById('audioFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      handleAudioFileUpload(file);
+      e.target.value = '';
+    });
+    document.getElementById('micTestBtn').addEventListener('click', toggleMicTest);
+    document.getElementById('recordBtn').addEventListener('click', toggleRecord);
+    document.getElementById('playTargetBtn').addEventListener('click', () => {
+      const text = getCurrentEntry().targetText;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        window.speechSynthesis.speak(u);
+        showToast('목표 문장 재생 중…');
+      } else {
+        showToast('이 브라우저에서는 음성 합성을 지원하지 않습니다.');
+      }
+    });
+    document.getElementById('playMyVoiceBtn').addEventListener('click', () => {
+      if (!state.lastAudioUrl) return;
+      new Audio(state.lastAudioUrl).play();
+      showToast('내 녹음 목소리 재생 중…');
+    });
+    document.getElementById('runEvalBtn').addEventListener('click', () => {
+      const entry = getCurrentEntry();
+      const userText = document.getElementById('userTextInput').value.trim();
+      if (!userText) {
+        showToast('테스트할 발화 텍스트를 입력해 주세요.');
+        return;
+      }
+      const profileSel = document.getElementById('pitchProfileSelect');
+      const profileLabel = profileSel.options[profileSel.selectedIndex].text.split(' ')[0];
+      const f0 = getPresetF0Curve(profileSel.value, entry.targetF0);
+      state.lastEval = evaluateSpeaking(entry, userText, f0, profileSel.value === 'real_mic' ? '실제 마이크' : profileLabel);
+      setSpeechAlert('');
+      renderResults();
+      showToast(`채점 완료: 최종 ${state.lastEval.scores.final}점`);
+    });
+    document.getElementById('toggleJsonBtn').addEventListener('click', () => {
+      state.jsonOpen = !state.jsonOpen;
+      document.getElementById('jsonOutput').classList.toggle('hidden', !state.jsonOpen);
+      document.getElementById('jsonChevron').style.transform = state.jsonOpen ? 'rotate(180deg)' : '';
+    });
+
+    document.getElementById('closeMicPermModal').addEventListener('click', () => {
+      document.getElementById('micPermModal').classList.add('hidden');
+    });
+    document.getElementById('closeMicPermModal2').addEventListener('click', () => {
+      document.getElementById('micPermModal').classList.add('hidden');
+    });
+    document.getElementById('micPermModal').addEventListener('click', (e) => {
+      if (e.target.id === 'micPermModal') document.getElementById('micPermModal').classList.add('hidden');
+    });
+    document.getElementById('retryMicPermBtn').addEventListener('click', () => {
+      document.getElementById('micPermModal').classList.add('hidden');
+      toggleMicTest();
+    });
+
+    window.addEventListener('load', async () => {
+      document.getElementById('userTextInput').value = getCurrentEntry().presets[0].text;
+      updateMicEnableUI();
+      await checkMicPermission();
+      await refreshMicDevices();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
